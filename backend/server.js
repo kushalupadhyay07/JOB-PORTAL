@@ -1,0 +1,28 @@
+let express = require('express');
+let app = express();
+let mongoose =require('mongoose');
+const dotenv = require("dotenv");
+dotenv.config();
+const MONGODB_URI = process.env.MONGODB_URI;
+
+//controllers 
+const authRouter = require("./routes/authRoutes");
+
+
+let cors = require('cors');
+app.use(cors());
+
+app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
+
+app.use(express.urlencoded({ extended: true }));
+
+
+app.use("/api/auth", authRouter);
+
+
+
+mongoose.connect(MONGODB_URI).then(()=>{
+    app.listen(3000,()=>{
+        console.log('Server is running on port 3000');
+    });
+}).catch((err)=>{console.error('Error connecting to MongoDB:', err)});
