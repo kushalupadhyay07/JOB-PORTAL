@@ -5,6 +5,7 @@ const authMiddleware = (req, res, next) => {
     try {
 
         const authHeader = req.headers.authorization;
+        // console.log("Authorization Header:", authHeader); 
         if (!authHeader) {
             return res.status(401).json({
                 message: "No token provided"
@@ -17,7 +18,7 @@ const authMiddleware = (req, res, next) => {
             token,
             process.env.JWT_SECRET
         );
-
+        // console.log("Decoded Token:", decoded);
         req.user = decoded;
 
         next();

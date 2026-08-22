@@ -10,6 +10,7 @@ const authRouter = require("./routes/authRoutes");
 
 
 let cors = require('cors');
+const jobRouter = require('./routes/jobRouter');
 app.use(cors());
 
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
@@ -18,7 +19,7 @@ app.use(express.urlencoded({ extended: true }));
 
 
 app.use("/api/auth", authRouter);
-
+app.use("/api", jobRouter);
 
 
 mongoose.connect(MONGODB_URI).then(()=>{
