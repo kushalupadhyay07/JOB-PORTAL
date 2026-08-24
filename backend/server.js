@@ -5,12 +5,15 @@ const dotenv = require("dotenv");
 dotenv.config();
 const MONGODB_URI = process.env.MONGODB_URI;
 
-//controllers 
+//Router 
 const authRouter = require("./routes/authRoutes");
+const applicationRoutes = require("./routes/applicationRoutes");
+const jobRouter = require('./routes/jobRouter');
+
 
 
 let cors = require('cors');
-const jobRouter = require('./routes/jobRouter');
+
 app.use(cors());
 
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
@@ -20,7 +23,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/auth", authRouter);
 app.use("/api", jobRouter);
-
+app.use("/api", applicationRoutes);
 
 mongoose.connect(MONGODB_URI).then(()=>{
     app.listen(3000,()=>{

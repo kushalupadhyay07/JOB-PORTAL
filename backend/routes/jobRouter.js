@@ -13,7 +13,7 @@ jobRouter.get("/jobs/:id", getJobById);
 jobRouter.post("/jobs", authMiddleware, roleMiddleware("recruiter"), createJob);
 
 
-jobRouter.put("/jobs/:id", authMiddleware, updateJob);
+jobRouter.put("/jobs/:id", authMiddleware, roleMiddleware("recruiter"), updateJob);
 jobRouter.delete("/jobs/:id", authMiddleware, roleMiddleware("recruiter"), deleteJob);
 
 module.exports = jobRouter;
