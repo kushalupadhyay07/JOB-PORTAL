@@ -108,9 +108,60 @@ const getJobApplicants = async (req, res) => {
 
     }
 };
+const getApplicationById = async (req, res) => {
+
+    try {
+
+        const { applicationId } = req.params;
+
+        const application = await Application.findById(applicationId)
+            .populate("job", "title company location salary")
+            .populate("applicant", "name email");
+
+        if (!application) {
+            return res.status(404).json({
+                message: "Application not found"
+            });
+        }
+
+        // Check whether this application belongs to a job
+        // posted by the logged-in recruiter
+        const job = await Job.findById(application.job._id);
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+        const jobOwnerId = job.createdBy.toString();
+        const loggedInUserId = req.user.userId;
+
+        if (jobOwnerId !== loggedInUserId) {
+            return res.status(403).json({
+                message: "You are not allowed to view this application"
+            });
+        }
+
+        res.status(200).json({
+            message: "Application retrieved successfully",
+            application
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
 
 module.exports = {
     applyToJob,
     getMyApplications,
-    getJobApplicants
+    getJobApplicants,
+    getApplicationById
 };
+
