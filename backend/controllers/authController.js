@@ -3,12 +3,20 @@ const User = require("../models/User");
 
 const jwt = require("jsonwebtoken");
 
+const generateOTP = require("../utils/generateOtp");
+const sendOTPEmail = require("../utils/sendEmail");
 
-const registerUser = async (req, res,next) => {
+const registerUser = async (req, res, next) => {
 
     try {
 
-        const { name, email, password, role } = req.body;
+        const {
+            name,
+            email,
+            password,
+            confirmPassword,
+            role
+        } = req.body;
 
         const existingUser = await User.findOne({ email });
 
@@ -20,20 +28,35 @@ const registerUser = async (req, res,next) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        const otp = generateOTP();
+
+        const otpExpiresAt = new Date(
+              Date.now() + 10 * 60 * 1000
+        );
+
         const user = await User.create({
             name,
             email,
             password: hashedPassword,
-            role
+            role,
+            emailVerified: false,
+            authProvider: "local",
+            otp,
+            otpExpiresAt
         });
 
+        await sendOTPEmail(email, otp);
+
+
         res.status(201).json({
-            message: "User registered successfully",
+            message: "User registered successfully. Please verify your email.",
             user: {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                emailVerified: user.emailVerified,
+                authProvider: user.authProvider
             }
         });
 
@@ -71,6 +94,12 @@ const loginUser = async (req, res) => {
             });
         }
 
+        if (!user.emailVerified) {
+            return res.status(403).json({
+                message: "Please verify your email first"
+            });
+        }
+
         const token = jwt.sign(
             {
                 userId: user._id,
@@ -89,7 +118,9 @@ const loginUser = async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                emailVerified: user.emailVerified,
+                authProvider: user.authProvider
             }
         });
 
