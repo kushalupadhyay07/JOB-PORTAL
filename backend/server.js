@@ -25,6 +25,7 @@ app.use("/api/auth", authRouter);
 app.use("/api", jobRouter);
 app.use("/api", applicationRoutes);
 
+
 mongoose.connect(MONGODB_URI).then(()=>{
     app.listen(3000,()=>{
         console.log('Server is running on port 3000');

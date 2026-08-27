@@ -5,6 +5,10 @@ const jwt = require("jsonwebtoken");
 
 const generateOTP = require("../utils/generateOtp");
 const sendOTPEmail = require("../utils/sendEmail");
+const JobseekerProfile = require("../models/JobseekerProfile");
+
+
+
 
 const registerUser = async (req, res, next) => {
 
@@ -30,7 +34,7 @@ const registerUser = async (req, res, next) => {
         const otp = generateOTP();
 
         const otpExpiresAt = new Date(
-              Date.now() + 10 * 60 * 1000
+            Date.now() + 10 * 60 * 1000
         );
 
         const user = await User.create({
@@ -44,8 +48,16 @@ const registerUser = async (req, res, next) => {
             otpExpiresAt
         });
 
-        await sendOTPEmail(email, otp);
+        // Create empty jobseeker profile
+        if (role === "jobseeker") {
 
+            await JobseekerProfile.create({
+                user: user._id
+            });
+
+        }
+
+        await sendOTPEmail(email, otp);
 
         res.status(201).json({
             message: "User registered successfully. Please verify your email.",
