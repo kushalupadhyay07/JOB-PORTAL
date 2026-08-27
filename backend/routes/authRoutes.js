@@ -1,7 +1,7 @@
 const express = require("express");
 const { body } = require("express-validator");
 
-const { registerUser,loginUser } = require("../controllers/authController");
+const { registerUser,loginUser,verifyEmail, resendOTP } = require("../controllers/authController");
 const authMiddleware = require("../middleware/authMiddleware");
 const validationMiddleware = require("../middleware/validationMiddleware");
 
@@ -50,12 +50,15 @@ authRouter.post(
 authRouter.post("/login", loginUser);
 
 
-//testing purpose route to check if the user is authenticated
-authRouter.get("/me", authMiddleware, (req, res) => {
-    res.status(200).json({
-        message: "Authenticated user",
-        user: req.user
-    });
-});
+
+
+authRouter.post(
+    "/verify-email",
+    verifyEmail
+);
+authRouter.post(
+    "/resend-otp",
+    resendOTP
+);
 
 module.exports = authRouter;

@@ -14,7 +14,6 @@ const registerUser = async (req, res, next) => {
             name,
             email,
             password,
-            confirmPassword,
             role
         } = req.body;
 
@@ -133,4 +132,101 @@ const loginUser = async (req, res) => {
 
     }
 };
-module.exports = { registerUser, loginUser };
+const verifyEmail = async (req, res) => {
+
+    try {
+
+        const { email, otp } = req.body;
+
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            return res.status(400).json({
+                message: "User not found"
+            });
+        }
+
+        if (user.emailVerified) {
+            return res.status(400).json({
+                message: "Email is already verified"
+            });
+        }
+
+        if (user.otp !== otp) {
+            return res.status(400).json({
+                message: "Invalid OTP"
+            });
+        }
+
+        if (user.otpExpiresAt < new Date()) {
+            return res.status(400).json({
+                message: "OTP has expired"
+            });
+        }
+
+        user.emailVerified = true;
+        user.otp = undefined;
+        user.otpExpiresAt = undefined;
+
+        await user.save();
+
+        res.status(200).json({
+            message: "Email verified successfully"
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+const resendOTP = async (req, res) => {
+
+    try {
+
+        const { email } = req.body;
+
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        if (user.emailVerified) {
+            return res.status(400).json({
+                message: "Email is already verified"
+            });
+        }
+
+        const otp = generateOTP();
+
+        const otpExpiresAt = new Date(
+            Date.now() + 10 * 60 * 1000
+        );
+
+        user.otp = otp;
+        user.otpExpiresAt = otpExpiresAt;
+
+        await user.save();
+
+        await sendOTPEmail(email, otp);
+
+        res.status(200).json({
+            message: "OTP resent successfully"
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+module.exports = { registerUser, loginUser, verifyEmail,resendOTP };

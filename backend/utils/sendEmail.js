@@ -14,7 +14,7 @@ const sendOTPEmail = async (email, otp) => {
         from: process.env.EMAIL_USER,
         to: email,
         subject: "Verify your email",
-        text: `Your OTP is ${otp}. It is valid for 10 minutes.`
+        text: `Your OTP is ${otp}. It is valid for 10 minutes.` 
     });
 
 };
