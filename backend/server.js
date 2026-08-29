@@ -9,6 +9,7 @@ const MONGODB_URI = process.env.MONGODB_URI;
 const authRouter = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
 const jobRouter = require('./routes/jobRouter');
+const jobseekerProfileRouter = require("./routes/jobseekerProfileRoutes");
 
 
 
@@ -24,6 +25,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/auth", authRouter);
 app.use("/api", jobRouter);
 app.use("/api", applicationRoutes);
+app.use("/api", jobseekerProfileRouter);
 
 
 mongoose.connect(MONGODB_URI).then(()=>{
