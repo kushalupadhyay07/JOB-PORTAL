@@ -6,7 +6,7 @@ const jwt = require("jsonwebtoken");
 const generateOTP = require("../utils/generateOtp");
 const sendOTPEmail = require("../utils/sendEmail");
 const JobseekerProfile = require("../models/JobseekerProfile");
-
+const RecruiterProfile = require("../models/RecruiterProfile");
 
 
 
@@ -48,14 +48,20 @@ const registerUser = async (req, res, next) => {
             otpExpiresAt
         });
 
-        // Create empty jobseeker profile
+        // Create empty jobseeker or recruiter profile
         if (role === "jobseeker") {
 
-            await JobseekerProfile.create({
-                user: user._id
-            });
+              await JobseekerProfile.create({
+              user: user._id
+              });
 
-        }
+        } else if (role === "recruiter") {
+
+              await RecruiterProfile.create({
+              user: user._id
+         });
+
+}
 
         await sendOTPEmail(email, otp);
 
