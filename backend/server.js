@@ -11,11 +11,13 @@ const applicationRoutes = require("./routes/applicationRoutes");
 const jobRouter = require('./routes/jobRouter');
 const jobseekerProfileRouter = require("./routes/jobseekerProfileRoutes");
 const recruiterProfileRouter = require("./routes/recruiterProfileRoutes");
-
+const companyRouter = require("./routes/companyRoutes");
+const recruiterCompanyRequestRouter = require("./routes/recruiterCompanyRequestRoutes");
 
 let cors = require('cors');
 
 app.use(cors());
+app.use("/api", recruiterCompanyRequestRouter);
 
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
 
@@ -26,6 +28,7 @@ app.use("/api/auth", authRouter);
 app.use("/api", jobRouter);
 app.use("/api", applicationRoutes);
 app.use("/api", jobseekerProfileRouter);
+app.use("/api", companyRouter);
 app.use("/api", recruiterProfileRouter);
 
 
