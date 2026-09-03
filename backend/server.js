@@ -13,6 +13,7 @@ const jobseekerProfileRouter = require("./routes/jobseekerProfileRoutes");
 const recruiterProfileRouter = require("./routes/recruiterProfileRoutes");
 const companyRouter = require("./routes/companyRoutes");
 const recruiterCompanyRequestRouter = require("./routes/recruiterCompanyRequestRoutes");
+const adminRouter = require("./routes/adminRoutes");
 
 let cors = require('cors');
 
@@ -30,6 +31,7 @@ app.use("/api", applicationRoutes);
 app.use("/api", jobseekerProfileRouter);
 app.use("/api", companyRouter);
 app.use("/api", recruiterProfileRouter);
+app.use("/api", adminRouter);   
 
 
 mongoose.connect(MONGODB_URI).then(()=>{
