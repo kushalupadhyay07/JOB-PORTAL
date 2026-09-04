@@ -7,6 +7,8 @@ const createRecruiterCompanyRequest = async (req, res) => {
 
     try {
 
+        
+
         const {
             company,
             workEmail,

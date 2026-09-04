@@ -3,7 +3,10 @@ const express = require("express");
 const {
     getPendingCompanyRequests,
     approveCompanyRequest,
-    rejectCompanyRequest
+    rejectCompanyRequest,
+    getPendingRecruiterCompanyRequests,
+    approveRecruiterCompanyRequest,
+    rejectRecruiterCompanyRequest
 } = require("../controllers/adminController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -34,6 +37,32 @@ adminRouter.put(
     authMiddleware,
     roleMiddleware("admin"),
     rejectCompanyRequest
+);
+
+// GET PENDING RECRUITER-COMPANY REQUESTS
+adminRouter.get(
+    "/admin/recruiter-company-requests",
+    authMiddleware,
+    roleMiddleware("admin"),
+    getPendingRecruiterCompanyRequests
+);
+
+
+// APPROVE RECRUITER-COMPANY REQUEST
+adminRouter.put(
+    "/admin/recruiter-company-requests/:id/approve",
+    authMiddleware,
+    roleMiddleware("admin"),
+    approveRecruiterCompanyRequest
+);
+
+
+// REJECT RECRUITER-COMPANY REQUEST
+adminRouter.put(
+    "/admin/recruiter-company-requests/:id/reject",
+    authMiddleware,
+    roleMiddleware("admin"),
+    rejectRecruiterCompanyRequest
 );
 
 

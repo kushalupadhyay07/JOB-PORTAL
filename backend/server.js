@@ -14,11 +14,12 @@ const recruiterProfileRouter = require("./routes/recruiterProfileRoutes");
 const companyRouter = require("./routes/companyRoutes");
 const recruiterCompanyRequestRouter = require("./routes/recruiterCompanyRequestRoutes");
 const adminRouter = require("./routes/adminRoutes");
+const companyRequestRouter = require("./routes/companyRequestRoutes");
 
 let cors = require('cors');
 
 app.use(cors());
-app.use("/api", recruiterCompanyRequestRouter);
+
 
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
 
@@ -31,7 +32,9 @@ app.use("/api", applicationRoutes);
 app.use("/api", jobseekerProfileRouter);
 app.use("/api", companyRouter);
 app.use("/api", recruiterProfileRouter);
-app.use("/api", adminRouter);   
+app.use("/api", adminRouter);
+app.use("/api", recruiterCompanyRequestRouter);
+app.use("/api", companyRequestRouter);
 
 
 mongoose.connect(MONGODB_URI).then(()=>{
