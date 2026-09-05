@@ -8,13 +8,14 @@ const MONGODB_URI = process.env.MONGODB_URI;
 //Router 
 const authRouter = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
-const jobRouter = require('./routes/jobRouter');
+const jobRouter = require('./routes/jobRoutes');
 const jobseekerProfileRouter = require("./routes/jobseekerProfileRoutes");
 const recruiterProfileRouter = require("./routes/recruiterProfileRoutes");
 const companyRouter = require("./routes/companyRoutes");
 const recruiterCompanyRequestRouter = require("./routes/recruiterCompanyRequestRoutes");
 const adminRouter = require("./routes/adminRoutes");
 const companyRequestRouter = require("./routes/companyRequestRoutes");
+const branchRouter = require("./routes/branchRoutes");
 
 let cors = require('cors');
 
@@ -35,6 +36,7 @@ app.use("/api", recruiterProfileRouter);
 app.use("/api", adminRouter);
 app.use("/api", recruiterCompanyRequestRouter);
 app.use("/api", companyRequestRouter);
+app.use("/api", branchRouter);
 
 
 mongoose.connect(MONGODB_URI).then(()=>{
