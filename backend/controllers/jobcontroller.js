@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Job = require("../models/Job");
 const Company = require("../models/Company");
 const Branch = require("../models/Branch");
@@ -349,10 +350,379 @@ const updateJob = async (req, res) => {
 
     }
 };
+// CLOSE MY JOB
+const closeJob = async (req, res) => {
 
+    try {
+
+        const { id } = req.params;
+
+        const job = await Job.findOne({
+            _id: id,
+            recruiter: req.user.userId
+        });
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+        if (job.status === "deleted") {
+            return res.status(400).json({
+                message: "Deleted job cannot be closed"
+            });
+        }
+
+        if (job.status === "closed") {
+            return res.status(400).json({
+                message: "Job is already closed"
+            });
+        }
+
+        if (job.status === "expired") {
+            return res.status(400).json({
+                message: "Expired job cannot be closed"
+            });
+        }
+
+        job.status = "closed";
+
+        await job.save();
+
+        res.status(200).json({
+            message: "Job closed successfully",
+            job
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// DEACTIVATE MY JOB
+const deactivateJob = async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+
+        const job = await Job.findOne({
+            _id: id,
+            recruiter: req.user.userId
+        });
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+        if (job.status === "deleted") {
+            return res.status(400).json({
+                message: "Job is already deleted"
+            });
+        }
+
+        job.status = "deleted";
+
+        await job.save();
+
+        res.status(200).json({
+            message: "Job deactivated successfully",
+            job
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// GET SINGLE JOB
+const getJobById = async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+
+
+        // Validate MongoDB ObjectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid job ID"
+            });
+        }
+
+
+        const job = await Job.findOne({
+            _id: id,
+            status: {
+                $ne: "deleted"
+            }
+        })
+        .populate(
+            "company",
+            "name logo website industry companySize verificationStatus"
+        )
+        .populate(
+            "branch",
+            "name address city state country"
+        );
+
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+
+        res.status(200).json({
+            message: "Job retrieved successfully",
+            job
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// GET ALL / SEARCH / FILTER ACTIVE JOBS
+const getAllJobs = async (req, res) => {
+
+    try {
+
+        const {
+            search,
+            company,
+            skills,
+            jobType,
+            workMode,
+            minExperience,
+            maxExperience,
+            minSalary,
+            maxSalary,
+            internshipPaid
+        } = req.query;
+
+
+        let filter = {
+            status: "active"
+        };
+
+
+        // Search by title, description or skills
+        if (search) {
+
+            filter.$or = [
+                {
+                    title: {
+                        $regex: search,
+                        $options: "i"
+                    }
+                },
+                {
+                    description: {
+                        $regex: search,
+                        $options: "i"
+                    }
+                },
+                {
+                    skills: {
+                        $regex: search,
+                        $options: "i"
+                    }
+                }
+            ];
+        }
+
+
+        // Filter by company
+        if (company) {
+            filter.company = company;
+        }
+
+
+        // Filter by skill
+        if (skills) {
+            filter.skills = {
+                $regex: skills,
+                $options: "i"
+            };
+        }
+
+
+        // Filter by job type
+        if (jobType) {
+            filter.jobType = jobType;
+        }
+
+
+        // Filter by work mode
+        if (workMode) {
+            filter.workMode = workMode;
+        }
+
+
+        // Filter by experience
+        if (
+            minExperience !== undefined ||
+            maxExperience !== undefined
+        ) {
+
+            filter["experience.minYears"] = {};
+
+            if (minExperience !== undefined) {
+                filter["experience.minYears"].$gte =
+                    Number(minExperience);
+            }
+
+            if (maxExperience !== undefined) {
+                filter["experience.maxYears"] = {
+                    $lte: Number(maxExperience)
+                };
+            }
+        }
+
+
+        // Filter by salary
+        if (
+            minSalary !== undefined ||
+            maxSalary !== undefined
+        ) {
+
+            filter["salary.min"] = {};
+
+            if (minSalary !== undefined) {
+                filter["salary.min"].$gte =
+                    Number(minSalary);
+            }
+
+            if (maxSalary !== undefined) {
+                filter["salary.max"] = {
+                    $lte: Number(maxSalary)
+                };
+            }
+        }
+
+
+        // Internship paid / unpaid filter
+        if (
+            jobType === "internship" &&
+            internshipPaid !== undefined
+        ) {
+
+            filter.isPaid =
+                internshipPaid === "true";
+        }
+
+
+        const jobs = await Job.find(filter)
+            .populate(
+                "company",
+                "name logo website industry companySize verificationStatus"
+            )
+            .populate(
+                "branch",
+                "name city state country"
+            )
+            .sort({
+                createdAt: -1
+            });
+
+
+        res.status(200).json({
+            message: "Jobs retrieved successfully",
+            count: jobs.length,
+            jobs
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// GET ALL ACTIVE JOBS OF A COMPANY
+const getCompanyJobs = async (req, res) => {
+
+    try {
+
+        const { companyId } = req.params;
+
+
+        // Check company exists and is verified
+        const company = await Company.findOne({
+            _id: companyId,
+            verificationStatus: "verified"
+        });
+
+        if (!company) {
+            return res.status(404).json({
+                message: "Company not found"
+            });
+        }
+
+
+        const jobs = await Job.find({
+            company: companyId,
+            status: "active"
+        })
+        .populate(
+            "company",
+            "name logo website industry companySize verificationStatus"
+        )
+        .populate(
+            "branch",
+            "name city state country"
+        )
+        .sort({
+            createdAt: -1
+        });
+
+
+        res.status(200).json({
+            message: "Company jobs retrieved successfully",
+            count: jobs.length,
+            jobs
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
 
 module.exports = {
     createJob,
     getMyJobs,
-    updateJob
+    updateJob,
+    closeJob,
+    deactivateJob,
+    getJobById,
+    getAllJobs,
+    getCompanyJobs
 };

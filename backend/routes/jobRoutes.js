@@ -1,6 +1,6 @@
 const express = require("express");
 
-const {createJob,getMyJobs,updateJob}=require('../controllers/jobcontroller');
+const {createJob,getMyJobs,updateJob,closeJob,deactivateJob,getJobById,getAllJobs,getCompanyJobs}=require('../controllers/jobcontroller');
 
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
@@ -15,6 +15,13 @@ jobRouter.post(
     roleMiddleware("recruiter"),
     createJob
 );
+
+// GET ALL ACTIVE JOBS
+jobRouter.get(
+    "/jobs",
+    getAllJobs
+);
+
 // GET MY JOBS - RECRUITER ONLY
 jobRouter.get(
     "/jobs/my-jobs",
@@ -23,6 +30,19 @@ jobRouter.get(
     getMyJobs
 );
 
+// GET ALL JOBS OF A COMPANY
+jobRouter.get(
+    "/companies/:companyId/jobs",
+    getCompanyJobs
+);
+
+// GET SINGLE JOB
+jobRouter.get(
+    "/jobs/:id",
+    getJobById
+);
+
+
 
 // UPDATE JOB
 jobRouter.put(
@@ -30,6 +50,23 @@ jobRouter.put(
     authMiddleware,
     roleMiddleware("recruiter"),
     updateJob
+);
+
+// CLOSE JOB
+jobRouter.put(
+    "/jobs/:id/close",
+    authMiddleware,
+    roleMiddleware("recruiter"),
+    closeJob
+);
+
+
+// DEACTIVATE JOB
+jobRouter.put(
+    "/jobs/:id/deactivate",
+    authMiddleware,
+    roleMiddleware("recruiter"),
+    deactivateJob
 );
 
 

@@ -48,6 +48,7 @@ const branchSchema = new mongoose.Schema(
                 type: [Number]
             }
         },
+        
 
         isActive: {
             type: Boolean,
