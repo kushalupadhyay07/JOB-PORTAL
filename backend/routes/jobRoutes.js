@@ -1,6 +1,6 @@
 const express = require("express");
 
-const {createJob,getMyJobs,updateJob,closeJob,deactivateJob,getJobById,getAllJobs,getCompanyJobs}=require('../controllers/jobcontroller');
+const {createJob,getMyJobs,updateJob,closeJob,deactivateJob,getJobById,getAllJobs,getCompanyJobs,getNearbyJobs}=require('../controllers/jobcontroller');
 
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
@@ -36,6 +36,13 @@ jobRouter.get(
     getCompanyJobs
 );
 
+// GET NEARBY JOBS
+jobRouter.get(
+    "/jobs/nearby",
+    getNearbyJobs
+);
+
+
 // GET SINGLE JOB
 jobRouter.get(
     "/jobs/:id",
@@ -68,6 +75,7 @@ jobRouter.put(
     roleMiddleware("recruiter"),
     deactivateJob
 );
+
 
 
 module.exports = jobRouter;
