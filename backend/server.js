@@ -15,6 +15,7 @@ const companyRouter = require("./routes/companyRoutes");
 const recruiterCompanyRequestRouter = require("./routes/recruiterCompanyRequestRoutes");
 const adminRouter = require("./routes/adminRoutes");
 const companyRequestRouter = require("./routes/companyRequestRoutes");
+const branchRequestRouter = require("./routes/branchRequestRoutes");
 const branchRouter = require("./routes/branchRoutes");
 
 let cors = require('cors');
@@ -36,6 +37,7 @@ app.use("/api", recruiterProfileRouter);
 app.use("/api", adminRouter);
 app.use("/api", recruiterCompanyRequestRouter);
 app.use("/api", companyRequestRouter);
+app.use("/api", branchRequestRouter);
 app.use("/api", branchRouter);
 
 

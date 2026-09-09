@@ -41,14 +41,26 @@ const branchSchema = new mongoose.Schema(
         geo: {
             type: {
                 type: String,
-                enum: ["Point"]
+                enum: ["Point"],
+                required: true
             },
 
             coordinates: {
-                type: [Number]
+                type: [Number],
+                required: true
             }
         },
-        
+
+        verificationStatus: {
+            type: String,
+            enum: [
+                "pending",
+                "verified",
+                "rejected",
+                "inactive"
+            ],
+            default: "pending"
+        },
 
         isActive: {
             type: Boolean,
