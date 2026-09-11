@@ -67,18 +67,20 @@ const createJob = async (req, res) => {
 
     // 6. Branch validation
     if (branch) {
-      const existingBranch = await Branch.findOne({
+
+    const existingBranch = await Branch.findOne({
         _id: branch,
         company: company,
         isActive: true,
-      });
+        verificationStatus: "verified"
+    });
 
-      if (!existingBranch) {
+    if (!existingBranch) {
         return res.status(400).json({
-          message: "Invalid or inactive branch",
+            message: "Invalid, inactive or unverified branch"
         });
-      }
     }
+}
 
     // 7. Branch required for non-remote jobs
     if (workMode !== "remote" && !branch) {
@@ -224,6 +226,7 @@ const updateJob = async (req, res) => {
         _id: branch,
         company: job.company,
         isActive: true,
+        verificationStatus: "verified",
       });
 
       if (!existingBranch) {

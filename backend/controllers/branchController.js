@@ -85,7 +85,8 @@ const getCompanyBranches = async (req, res) => {
 
         const branches = await Branch.find({
             company: companyId,
-            isActive: true
+            isActive: true,
+            verificationStatus: "verified"
         })
         .sort({
             name: 1

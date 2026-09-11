@@ -4,9 +4,14 @@ const {
     getPendingCompanyRequests,
     approveCompanyRequest,
     rejectCompanyRequest,
+
     getPendingRecruiterCompanyRequests,
     approveRecruiterCompanyRequest,
-    rejectRecruiterCompanyRequest
+    rejectRecruiterCompanyRequest,
+    
+    getPendingBranchRequests,
+    approveBranchRequest,
+    rejectBranchRequest
 } = require("../controllers/adminController");
 
 const authMiddleware = require("../middleware/authMiddleware");

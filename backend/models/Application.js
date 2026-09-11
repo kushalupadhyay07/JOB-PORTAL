@@ -14,29 +14,52 @@ const applicationSchema = new mongoose.Schema(
             required: true
         },
 
+        // Snapshot of applicant details at the time of application
         name: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         email: {
             type: String,
-            required: true
+            required: true,
+            trim: true,
+            lowercase: true
         },
 
         phone: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         coverLetter: {
             type: String,
-            required: false
+            trim: true
         },
 
         resume: {
             type: String,
-            required: true
+            required: true,
+            trim: true
+        },
+
+        status: {
+            type: String,
+            enum: [
+                "applied",
+                "shortlisted",
+                "rejected",
+                "selected",
+                "withdrawn"
+            ],
+            default: "applied"
+        },
+
+        appliedAt: {
+            type: Date,
+            default: Date.now
         }
     },
     {
@@ -44,4 +67,27 @@ const applicationSchema = new mongoose.Schema(
     }
 );
 
-module.exports = mongoose.model("Application", applicationSchema);
+
+// One applicant can apply to a particular job only once
+applicationSchema.index(
+    {
+        applicant: 1,
+        job: 1
+    },
+    {
+        unique: true
+    }
+);
+
+
+// Useful for recruiter applicant queries
+applicationSchema.index({
+    job: 1,
+    status: 1
+});
+
+
+module.exports = mongoose.model(
+    "Application",
+    applicationSchema
+);

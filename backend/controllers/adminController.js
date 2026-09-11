@@ -2,6 +2,10 @@ const CompanyRequest = require("../models/CompanyRequest");
 const Company = require("../models/Company");
 const RecruiterCompanyRequest = require("../models/RecruiterCompanyRequest");
 const RecruiterProfile = require("../models/RecruiterProfile");
+const BranchRequest = require("../models/BranchRequest");
+const Branch = require("../models/Branch");
+
+
 // GET PENDING COMPANY REQUESTS
 const getPendingCompanyRequests = async (req, res) => {
 
@@ -296,13 +300,198 @@ const rejectRecruiterCompanyRequest = async (req, res) => {
     }
 };
 
+
+// GET PENDING BRANCH REQUESTS
+const getPendingBranchRequests = async (req, res) => {
+
+    try {
+
+        const requests = await BranchRequest.find({
+            status: "pending"
+        })
+        .populate(
+            "requestedBy",
+            "name email role"
+        )
+        .populate(
+            "company",
+            "name logo website verificationStatus"
+        )
+        .sort({
+            createdAt: -1
+        });
+
+        res.status(200).json({
+            message: "Pending branch requests retrieved successfully",
+            count: requests.length,
+            requests
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// APPROVE BRANCH REQUEST
+const approveBranchRequest = async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+
+
+        const request = await BranchRequest.findOne({
+            _id: id,
+            status: "pending"
+        });
+
+        if (!request) {
+            return res.status(404).json({
+                message: "Pending branch request not found"
+            });
+        }
+
+
+        const company = await Company.findById(request.company);
+
+        if (!company) {
+            return res.status(404).json({
+                message: "Company not found"
+            });
+        }
+
+
+        if (company.verificationStatus !== "verified") {
+            return res.status(400).json({
+                message: "Company is not verified"
+            });
+        }
+
+
+        const existingBranch = await Branch.findOne({
+            company: request.company,
+            name: {
+                $regex: `^${request.name}$`,
+                $options: "i"
+            }
+        });
+
+        if (existingBranch) {
+            return res.status(400).json({
+                message: "This branch already exists"
+            });
+        }
+
+
+        const branch = await Branch.create({
+
+            company: request.company,
+
+            name: request.name,
+            address: request.address,
+            city: request.city,
+            state: request.state,
+            country: request.country,
+
+            geo: request.geo,
+
+            verificationStatus: "verified",
+            isActive: true
+        });
+
+
+        request.status = "approved";
+        request.reviewedBy = req.user.userId;
+        request.reviewedAt = new Date();
+        request.createdBranch = branch._id;
+
+        await request.save();
+
+
+        res.status(200).json({
+            message: "Branch request approved and branch created successfully",
+            branch
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// REJECT BRANCH REQUEST
+const rejectBranchRequest = async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { rejectionReason } = req.body;
+
+
+        const request = await BranchRequest.findOne({
+            _id: id,
+            status: "pending"
+        });
+
+        if (!request) {
+            return res.status(404).json({
+                message: "Pending branch request not found"
+            });
+        }
+
+
+        if (!rejectionReason) {
+            return res.status(400).json({
+                message: "Rejection reason is required"
+            });
+        }
+
+
+        request.status = "rejected";
+        request.rejectionReason = rejectionReason;
+        request.reviewedBy = req.user.userId;
+        request.reviewedAt = new Date();
+
+        await request.save();
+
+
+        res.status(200).json({
+            message: "Branch request rejected successfully",
+            request
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+
 module.exports = {
     getPendingCompanyRequests,
     approveCompanyRequest,
     rejectCompanyRequest,
+
     getPendingRecruiterCompanyRequests,
     approveRecruiterCompanyRequest,
-    rejectRecruiterCompanyRequest
+    rejectRecruiterCompanyRequest,
+
+    getPendingBranchRequests,
+    approveBranchRequest,
+    rejectBranchRequest
 };
 
 
