@@ -170,8 +170,276 @@ const getMyApplications = async (req, res) => {
 
     }
 };
+// WITHDRAW APPLICATION
+const withdrawApplication = async (req, res) => {
+
+    try {
+
+        const { applicationId } = req.params;
+
+
+        // 1. Validate Application ID
+        if (!mongoose.Types.ObjectId.isValid(applicationId)) {
+            return res.status(400).json({
+                message: "Invalid application ID"
+            });
+        }
+
+
+        // 2. Find only the logged-in user's application
+        const application = await Application.findOne({
+            _id: applicationId,
+            applicant: req.user.userId
+        });
+
+        if (!application) {
+            return res.status(404).json({
+                message: "Application not found"
+            });
+        }
+
+
+        // 3. Check current application status
+        if (application.status === "withdrawn") {
+            return res.status(400).json({
+                message: "Application is already withdrawn"
+            });
+        }
+
+
+        if (application.status === "rejected") {
+            return res.status(400).json({
+                message: "Rejected application cannot be withdrawn"
+            });
+        }
+
+
+        if (application.status === "selected") {
+            return res.status(400).json({
+                message: "Selected application cannot be withdrawn"
+            });
+        }
+
+
+        // 4. Withdraw application
+        application.status = "withdrawn";
+
+        await application.save();
+
+
+        res.status(200).json({
+            message: "Application withdrawn successfully",
+            application
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+// GET APPLICANTS FOR MY JOB
+const getJobApplicants = async (req, res) => {
+
+    try {
+
+        const { jobId } = req.params;
+
+
+        // 1. Validate job ID
+        if (!mongoose.Types.ObjectId.isValid(jobId)) {
+            return res.status(400).json({
+                message: "Invalid job ID"
+            });
+        }
+
+
+        // 2. Check that this job belongs to logged-in recruiter
+        const job = await Job.findOne({
+            _id: jobId,
+            recruiter: req.user.userId
+        });
+
+        if (!job) {
+            return res.status(404).json({
+                message: "Job not found"
+            });
+        }
+
+
+        // 3. Get applications for this job
+        const applications = await Application.find({
+            job: jobId
+        })
+        .populate(
+            "applicant",
+            "name email role"
+        )
+        .sort({
+            appliedAt: -1
+        });
+
+
+        res.status(200).json({
+            message: "Job applicants retrieved successfully",
+            count: applications.length,
+            applications
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+// UPDATE APPLICATION STATUS
+const updateApplicationStatus = async (req, res) => {
+
+    try {
+
+        const {
+            applicationId,
+            newStatus
+        } = req.params;
+
+
+        // 1. Validate application ID
+        if (!mongoose.Types.ObjectId.isValid(applicationId)) {
+            return res.status(400).json({
+                message: "Invalid application ID"
+            });
+        }
+
+
+        // 2. Validate new status
+        const allowedStatuses = [
+            "shortlisted",
+            "rejected",
+            "selected"
+        ];
+
+        if (!allowedStatuses.includes(newStatus)) {
+            return res.status(400).json({
+                message: "Invalid application status"
+            });
+        }
+
+
+        // 3. Find application
+        const application = await Application.findById(
+            applicationId
+        );
+
+        if (!application) {
+            return res.status(404).json({
+                message: "Application not found"
+            });
+        }
+
+
+        // 4. Find job and verify recruiter ownership
+        const job = await Job.findOne({
+            _id: application.job,
+            recruiter: req.user.userId
+        });
+
+        if (!job) {
+            return res.status(403).json({
+                message: "You are not authorized to manage this application"
+            });
+        }
+
+
+        // 5. Withdrawn application cannot be processed
+        if (application.status === "withdrawn") {
+            return res.status(400).json({
+                message: "Withdrawn application cannot be processed"
+            });
+        }
+
+
+        // 6. Rejected application is final
+        if (application.status === "rejected") {
+            return res.status(400).json({
+                message: "Rejected application cannot be updated"
+            });
+        }
+
+
+        // 7. Selected application is final
+        if (application.status === "selected") {
+            return res.status(400).json({
+                message: "Selected application cannot be updated"
+            });
+        }
+
+
+        // 8. Validate status transition
+
+        if (
+            newStatus === "shortlisted" &&
+            application.status !== "applied"
+        ) {
+            return res.status(400).json({
+                message: "Only applied applications can be shortlisted"
+            });
+        }
+
+
+        if (
+            newStatus === "selected" &&
+            application.status !== "shortlisted"
+        ) {
+            return res.status(400).json({
+                message: "Only shortlisted applications can be selected"
+            });
+        }
+
+
+        if (
+            newStatus === "rejected" &&
+            !["applied", "shortlisted"].includes(
+                application.status
+            )
+        ) {
+            return res.status(400).json({
+                message: "Application cannot be rejected in its current state"
+            });
+        }
+
+
+        // 9. Update status
+        application.status = newStatus;
+
+        await application.save();
+
+
+        res.status(200).json({
+            message: `Application ${newStatus} successfully`,
+            application
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
 
 module.exports = {
     applyForJob,
-    getMyApplications
+    getMyApplications,
+    withdrawApplication,
+    getJobApplicants,
+    updateApplicationStatus
 };

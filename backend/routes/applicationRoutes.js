@@ -1,7 +1,7 @@
 const express = require("express");
 
 const {
-    applyForJob,getMyApplications
+    applyForJob,getMyApplications,withdrawApplication,getJobApplicants,updateApplicationStatus
 } = require("../controllers/applicationController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -24,6 +24,29 @@ applicationRouter.get(
     authMiddleware,
     roleMiddleware("jobseeker"),
     getMyApplications
+);
+// GET APPLICANTS OF MY JOB - RECRUITER ONLY
+applicationRouter.get(
+    "/jobs/:jobId/applicants",
+    authMiddleware,
+    roleMiddleware("recruiter"),
+    getJobApplicants
+);
+
+// WITHDRAW APPLICATION - JOBSEEKER ONLY
+applicationRouter.put(
+    "/applications/:applicationId/withdraw",
+    authMiddleware,
+    roleMiddleware("jobseeker"),
+    withdrawApplication
+);
+
+// UPDATE APPLICATION STATUS - RECRUITER ONLY
+applicationRouter.patch(
+    "/applications/:applicationId/status/:newStatus",
+    authMiddleware,
+    roleMiddleware("recruiter"),
+    updateApplicationStatus
 );
 
 module.exports = applicationRouter;
