@@ -17,6 +17,8 @@ const adminRouter = require("./routes/adminRoutes");
 const companyRequestRouter = require("./routes/companyRequestRoutes");
 const branchRequestRouter = require("./routes/branchRequestRoutes");
 const branchRouter = require("./routes/branchRoutes");
+const interviewRouter = require("./routes/interviewRoutes");
+
 
 let cors = require('cors');
 
@@ -39,7 +41,7 @@ app.use("/api", recruiterCompanyRequestRouter);
 app.use("/api", companyRequestRouter);
 app.use("/api", branchRequestRouter);
 app.use("/api", branchRouter);
-
+app.use("/api", interviewRouter);
 
 mongoose.connect(MONGODB_URI).then(()=>{
     app.listen(3000,()=>{
