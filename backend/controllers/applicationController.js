@@ -170,6 +170,88 @@ const getMyApplications = async (req, res) => {
 
     }
 };
+
+// GET SINGLE APPLICATION
+const getApplicationById = async (req, res) => {
+
+    try {
+
+        const { applicationId } = req.params;
+
+
+        // 1. Validate application ID
+        if (!mongoose.Types.ObjectId.isValid(applicationId)) {
+            return res.status(400).json({
+                message: "Invalid application ID"
+            });
+        }
+
+
+        // 2. Find application
+        const application = await Application.findById(
+            applicationId
+        )
+        .populate(
+            "applicant",
+            "name email role"
+        )
+        .populate({
+            path: "job",
+            select: "title description jobType workMode status applicationDeadline company branch",
+            populate: [
+                {
+                    path: "company",
+                    select: "name logo website industry verificationStatus"
+                },
+                {
+                    path: "branch",
+                    select: "name address city state country"
+                }
+            ]
+        });
+
+
+        if (!application) {
+            return res.status(404).json({
+                message: "Application not found"
+            });
+        }
+
+
+        // 3. Check access
+        const isApplicant =
+            application.applicant._id.toString() ===
+            req.user.userId;
+
+
+        const isRecruiter =
+            application.job.recruiter?.toString() ===
+            req.user.userId;
+
+
+        if (!isApplicant && !isRecruiter) {
+            return res.status(403).json({
+                message: "You are not authorized to view this application"
+            });
+        }
+
+
+        res.status(200).json({
+            message: "Application details retrieved successfully",
+            application
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+};
+
+
 // WITHDRAW APPLICATION
 const withdrawApplication = async (req, res) => {
 
@@ -441,5 +523,6 @@ module.exports = {
     getMyApplications,
     withdrawApplication,
     getJobApplicants,
-    updateApplicationStatus
+    updateApplicationStatus,
+    getApplicationById
 };

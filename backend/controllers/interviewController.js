@@ -479,7 +479,7 @@ const completeInterview = async (req, res) => {
 };
 
 // GET MY INTERVIEWS - JOBSEEKER
-const getMyInterviews = async (req, res) => {
+const getMyInterviews = async (req, res) => {   
 
     try {
 
