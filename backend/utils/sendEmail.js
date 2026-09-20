@@ -19,4 +19,17 @@ const sendOTPEmail = async (email, otp) => {
 
 };
 
-module.exports = sendOTPEmail;
+// Send general email notification
+const sendEmail = async (email, subject, message) => {
+    await transporter.sendMail({
+        from: process.env.EMAIL_USER,
+        to: email,
+        subject: subject,
+        text: message
+    });
+};
+
+module.exports = {
+    sendOTPEmail,
+    sendEmail
+};
