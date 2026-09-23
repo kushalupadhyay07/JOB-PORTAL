@@ -23,14 +23,14 @@ const notificationSchema = new mongoose.Schema(
                 "interview_cancelled",
                 "interview_completed",
 
-                "company_request_approved",
-                "company_request_rejected",
+                "company_request_approved",          //pending
+                "company_request_rejected",          //pending
 
-                "recruiter_company_approved",
-                "recruiter_company_rejected",
+                "recruiter_company_approved",        //pending
+                "recruiter_company_rejected",          //pending
 
-                "branch_request_approved",
-                "branch_request_rejected"
+                "branch_request_approved",           //pending
+                "branch_request_rejected"            //pending
             ],
             required: true
         },

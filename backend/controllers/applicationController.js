@@ -272,6 +272,24 @@ const withdrawApplication = async (req, res) => {
 
     await application.save();
 
+    // Get job details
+    const job = await Job.findById(application.job).select("title recruiter");
+
+    // Get recruiter details
+    const recruiter = await User.findById(job.recruiter).select("name email");
+
+    if (recruiter) {
+      await createNotification({
+        recipient: recruiter._id,
+        email: recruiter.email,
+        type: "application_withdrawn",
+        title: "Application withdrawn",
+        message: `${application.name} has withdrawn their application for "${job.title}".`,
+        relatedJob: job._id,
+        relatedApplication: application._id,
+      });
+    }
+
     res.status(200).json({
       message: "Application withdrawn successfully",
       application,
@@ -443,7 +461,7 @@ const updateApplicationStatus = async (req, res) => {
       await createNotification({
         recipient: applicant._id,
         email: applicant.email,
-        type:`application_${newStatus}`,
+        type: `application_${newStatus}`,
         title,
         message,
         relatedJob: job._id,
