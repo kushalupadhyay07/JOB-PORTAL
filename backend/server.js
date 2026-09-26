@@ -19,6 +19,7 @@ const branchRequestRouter = require("./routes/branchRequestRoutes");
 const branchRouter = require("./routes/branchRoutes");
 const interviewRouter = require("./routes/interviewRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const savedrouter = require("./routes/savedJobRoutes");
 
 
 let cors = require('cors');
@@ -44,6 +45,7 @@ app.use("/api", branchRequestRouter);
 app.use("/api", branchRouter);
 app.use("/api", interviewRouter);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/saved-jobs", savedrouter);
 
 mongoose.connect(MONGODB_URI).then(()=>{
     app.listen(3000,()=>{
