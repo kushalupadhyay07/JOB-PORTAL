@@ -27,6 +27,15 @@ adminRouter.get(
     roleMiddleware("admin"),
     getPendingCompanyRequests
 );
+
+adminRouter.get(
+  "/admin/branch-requests",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getPendingBranchRequests
+);
+
+
 // APPROVE COMPANY REQUEST
 adminRouter.put(
     "/admin/company-requests/:id/approve",
@@ -70,5 +79,24 @@ adminRouter.put(
     rejectRecruiterCompanyRequest
 );
 
+
+
+
+// ADMIN: Approve branch request
+adminRouter.put(
+  "/admin/branch-requests/:id/approve",
+  authMiddleware,
+  roleMiddleware("admin"),
+  approveBranchRequest
+);
+
+
+// ADMIN: Reject branch request
+adminRouter.put(
+  "/admin/branch-requests/:id/reject",
+  authMiddleware,
+  roleMiddleware("admin"),
+  rejectBranchRequest
+);
 
 module.exports = adminRouter;

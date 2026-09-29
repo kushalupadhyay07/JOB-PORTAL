@@ -4,7 +4,7 @@ const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 
 const generateOTP = require("../utils/generateOtp");
-const sendOTPEmail = require("../utils/sendEmail");
+const {sendOTPEmail} = require("../utils/sendEmail");
 const JobseekerProfile = require("../models/JobseekerProfile");
 const RecruiterProfile = require("../models/RecruiterProfile");
 
