@@ -1,3 +1,4 @@
+let mongoose = require("mongoose");
 const CompanyRequest = require("../models/CompanyRequest");
 const Company = require("../models/Company");
 const RecruiterCompanyRequest = require("../models/RecruiterCompanyRequest");
@@ -567,6 +568,234 @@ const rejectBranchRequest = async (req, res) => {
     });
   }
 };
+
+// GET ALL USERS
+const getAllUsers = async (req, res) => {
+  try {
+    const { role, accountStatus, search } = req.query;
+
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100);
+
+    const filter = {};
+
+    // Role filter
+    if (role) {
+      if (!["jobseeker", "recruiter", "admin"].includes(role)) {
+        return res.status(400).json({
+          message: "Invalid user role",
+        });
+      }
+
+      filter.role = role;
+    }
+
+    // Account status filter
+    if (accountStatus) {
+      if (!["active", "suspended", "deactivated"].includes(accountStatus)) {
+        return res.status(400).json({
+          message: "Invalid account status",
+        });
+      }
+
+      filter.accountStatus = accountStatus;
+    }
+
+    // Search by name or email
+    if (search && search.trim()) {
+      const safeSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      filter.$or = [
+        { name: { $regex: safeSearch, $options: "i" } },
+        { email: { $regex: safeSearch, $options: "i" } },
+      ];
+    }
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select(
+          "name email role accountStatus emailVerified authProvider createdAt",
+        )
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(), //used to return plain JavaScript objects instead of Mongoose documents
+
+      User.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      message: "Users fetched successfully",
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      users,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+// GET USER BY ID
+const getUserById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid user ID",
+      });
+    }
+
+    const user = await User.findById(id).select(
+      "name email role accountStatus emailVerified authProvider createdAt updatedAt",
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "User details fetched successfully",
+      user,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+// UPDATE USER ACCOUNT STATUS
+const updateUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { accountStatus } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid user ID",
+      });
+    }
+
+    const allowedStatuses = ["active", "suspended", "deactivated"];
+
+    if (!allowedStatuses.includes(accountStatus)) {
+      return res.status(400).json({
+        message: "Invalid account status",
+      });
+    }
+
+    const user = await User.findById(id).select(
+      "name email role accountStatus",
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    // Protect admin accounts from this endpoint
+    if (user.role === "admin") {
+      return res.status(403).json({
+        message: "Admin accounts cannot be modified through this endpoint",
+      });
+    }
+
+    user.accountStatus = accountStatus;
+    await user.save();
+
+    return res.status(200).json({
+      message: "User account status updated successfully",
+      user,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+// GET ALL RECRUITERS
+const getAllRecruiters = async (req, res) => {
+  try {
+    const recruiters = await User.find({
+      role: "recruiter",
+    })
+      .select(
+        "name email role accountStatus emailVerified authProvider createdAt",
+      )
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      message: "Recruiters fetched successfully",
+      count: recruiters.length,
+      recruiters,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+// GET RECRUITER BY ID
+const getRecruiterById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate recruiter ID
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid recruiter ID",
+      });
+    }
+
+    // 2. Find recruiter
+    const recruiter = await User.findOne({
+      _id: id,
+      role: "recruiter",
+    }).select(
+      "name email role accountStatus emailVerified authProvider createdAt updatedAt"
+    );
+
+    if (!recruiter) {
+      return res.status(404).json({
+        message: "Recruiter not found",
+      });
+    }
+
+    // 3. Find recruiter profile and associated company
+    const recruiterProfile = await RecruiterProfile.findOne({
+      user: recruiter._id,
+    }).populate(
+      "company",
+      "name logo website industry verificationStatus"
+    );
+
+    // 4. Return recruiter details
+    return res.status(200).json({
+      message: "Recruiter details fetched successfully",
+      recruiter,
+      profile: recruiterProfile,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getPendingCompanyRequests,
   approveCompanyRequest,
@@ -579,4 +808,11 @@ module.exports = {
   getPendingBranchRequests,
   approveBranchRequest,
   rejectBranchRequest,
+
+  getAllUsers,
+  getUserById,
+  updateUserStatus,
+
+  getAllRecruiters,
+  getRecruiterById,
 };
