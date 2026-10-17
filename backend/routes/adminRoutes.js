@@ -17,6 +17,10 @@ const {
   updateUserStatus,
   getAllRecruiters,
   getRecruiterById,
+
+  getAllAdminJobs,
+  getAdminJobById,
+  updateJobModerationStatus,
 } = require("../controllers/adminController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -30,6 +34,14 @@ adminRouter.get(
   authMiddleware,
   roleMiddleware("admin"),
   getPendingCompanyRequests,
+);
+
+// GET ALL JOBS - ADMIN ONLY
+adminRouter.get(
+  "/admin/jobs",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAllAdminJobs,
 );
 
 adminRouter.get(
@@ -131,7 +143,25 @@ adminRouter.get(
   "/admin/recruiters/:id",
   authMiddleware,
   roleMiddleware("admin"),
-  getRecruiterById
+  getRecruiterById,
+);
+
+
+
+// GET SINGLE JOB - ADMIN ONLY
+adminRouter.get(
+  "/admin/jobs/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAdminJobById,
+);
+
+// SUSPEND / REACTIVATE JOB - ADMIN ONLY
+adminRouter.patch(
+  "/admin/jobs/:id/moderation-status",
+  authMiddleware,
+  roleMiddleware("admin"),
+  updateJobModerationStatus,
 );
 
 module.exports = adminRouter;

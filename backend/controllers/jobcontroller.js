@@ -414,6 +414,7 @@ const getJobById = async (req, res) => {
       status: {
         $ne: "deleted",
       },
+      moderationStatus: { $ne: "suspended" }
     })
       .populate(
         "company",
@@ -460,6 +461,7 @@ const getAllJobs = async (req, res) => {
 
     let filter = {
       status: "active",
+      moderationStatus: { $ne: "suspended" }
     };
 
     // Search by title, description or skills
@@ -611,6 +613,7 @@ const getCompanyJobs = async (req, res) => {
     const jobs = await Job.find({
       company: companyId,
       status: "active",
+      moderationStatus: { $ne: "suspended" }
     })
       .populate(
         "company",
@@ -695,7 +698,7 @@ const getNearbyJobs = async (req, res) => {
 
         const jobs = await Job.find({
             status: "active",
-
+            moderationStatus: { $ne: "suspended" },
             "location.geo": {
                 $near: {
                     $geometry: {

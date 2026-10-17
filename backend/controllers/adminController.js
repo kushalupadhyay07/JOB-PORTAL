@@ -7,6 +7,7 @@ const BranchRequest = require("../models/BranchRequest");
 const Branch = require("../models/Branch");
 const User = require("../models/User");
 const { createNotification } = require("../services/notificationService");
+const Job = require("../models/Job");
 
 // GET PENDING COMPANY REQUESTS
 const getPendingCompanyRequests = async (req, res) => {
@@ -764,7 +765,7 @@ const getRecruiterById = async (req, res) => {
       _id: id,
       role: "recruiter",
     }).select(
-      "name email role accountStatus emailVerified authProvider createdAt updatedAt"
+      "name email role accountStatus emailVerified authProvider createdAt updatedAt",
     );
 
     if (!recruiter) {
@@ -776,10 +777,7 @@ const getRecruiterById = async (req, res) => {
     // 3. Find recruiter profile and associated company
     const recruiterProfile = await RecruiterProfile.findOne({
       user: recruiter._id,
-    }).populate(
-      "company",
-      "name logo website industry verificationStatus"
-    );
+    }).populate("company", "name logo website industry verificationStatus");
 
     // 4. Return recruiter details
     return res.status(200).json({
@@ -787,7 +785,203 @@ const getRecruiterById = async (req, res) => {
       recruiter,
       profile: recruiterProfile,
     });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
 
+// GET ALL JOBS - ADMIN ONLY
+const getAllAdminJobs = async (req, res) => {
+  try {
+    const {
+      search = "",
+      status,
+      moderationStatus,
+      page = 1,
+      limit = 10,
+    } = req.query;
+
+    const filter = {};
+
+    const validStatuses = ["active", "closed", "expired", "deleted"];
+
+    const validModerationStatuses = ["visible", "suspended"];
+
+    if (status && !validStatuses.includes(status)) {
+      return res.status(400).json({
+        message: "Invalid job status",
+      });
+    }
+
+    if (
+      moderationStatus &&
+      !validModerationStatuses.includes(moderationStatus)
+    ) {
+      return res.status(400).json({
+        message: "Invalid moderation status",
+      });
+    }
+
+    if (status) {
+      filter.status = status;
+    }
+
+    if (moderationStatus) {
+      filter.moderationStatus = moderationStatus;
+    }
+
+    if (search.trim()) {
+      const escapedSearch = search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      filter.$or = [
+        {
+          title: {
+            $regex: escapedSearch,
+            $options: "i",
+          },
+        },
+        {
+          description: {
+            $regex: escapedSearch,
+            $options: "i",
+          },
+        },
+      ];
+    }
+
+    const currentPage = Math.max(1, parseInt(page, 10) || 1);
+
+    const currentLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
+
+    const [jobs, total] = await Promise.all([
+      Job.find(filter)
+        .populate("recruiter", "name email role accountStatus")
+        .populate("company", "name verificationStatus")
+        .populate("branch", "name city state")
+        .populate("moderatedBy", "name email")
+        .sort({ createdAt: -1 })
+        .skip((currentPage - 1) * currentLimit)
+        .limit(currentLimit),
+
+      Job.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      message: "Jobs fetched successfully",
+      count: jobs.length,
+      pagination: {
+        page: currentPage,
+        limit: currentLimit,
+        total,
+        totalPages: Math.ceil(total / currentLimit),
+      },
+      jobs,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+// GET SINGLE JOB - ADMIN ONLY
+const getAdminJobById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid job ID",
+      });
+    }
+
+    const job = await Job.findById(id)
+      .populate("recruiter", "name email role accountStatus")
+      .populate("company", "name verificationStatus")
+      .populate("branch", "name city state")
+      .populate("moderatedBy", "name email");
+
+    if (!job) {
+      return res.status(404).json({
+        message: "Job not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Job details fetched successfully",
+      job,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
+
+// UPDATE JOB MODERATION STATUS - ADMIN ONLY
+const updateJobModerationStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { moderationStatus, moderationReason } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid job ID",
+      });
+    }
+
+    if (!["visible", "suspended"].includes(moderationStatus)) {
+      return res.status(400).json({
+        message: "Moderation status must be visible or suspended",
+      });
+    }
+
+    if (
+      moderationStatus === "suspended" &&
+      (!moderationReason || !moderationReason.trim())
+    ) {
+      return res.status(400).json({
+        message: "Suspension reason is required",
+      });
+    }
+
+    const job = await Job.findById(id);
+
+    if (!job) {
+      return res.status(404).json({
+        message: "Job not found",
+      });
+    }
+
+    if (job.moderationStatus === moderationStatus) {
+      return res.status(400).json({
+        message: `Job is already ${moderationStatus}`,
+      });
+    }
+
+    job.moderationStatus = moderationStatus;
+    job.moderationReason =
+      moderationStatus === "suspended" ? moderationReason.trim() : undefined;
+
+    job.moderatedBy = req.user.userId;
+    job.moderatedAt = new Date();
+
+    await job.save();
+
+    return res.status(200).json({
+      message:
+        moderationStatus === "suspended"
+          ? "Job suspended successfully"
+          : "Job made visible successfully",
+      job,
+    });
   } catch (error) {
     return res.status(500).json({
       message: "Server error",
@@ -815,4 +1009,8 @@ module.exports = {
 
   getAllRecruiters,
   getRecruiterById,
+
+  getAllAdminJobs,
+  getAdminJobById,
+  updateJobModerationStatus,
 };
