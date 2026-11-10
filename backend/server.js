@@ -22,6 +22,7 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const savedrouter = require("./routes/savedJobRoutes");
 
 
+
 let cors = require('cors');
 
 app.use(cors());
@@ -30,6 +31,7 @@ app.use(cors());
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
 
 app.use(express.urlencoded({ extended: true }));
+
 
 
 app.use("/api/auth", authRouter);

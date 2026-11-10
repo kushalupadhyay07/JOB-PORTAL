@@ -46,7 +46,6 @@ const updateProfile = async (req, res) => {
             headline,
             about,
             skills,
-            resume,
             location,
             education,
             experience
@@ -94,8 +93,49 @@ const updateProfile = async (req, res) => {
     }
 };
 
+// UPLOAD MY RESUME
+const uploadResume = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                message: "Please upload a resume file"
+            });
+        }
+
+        const profile = await JobseekerProfile.findOneAndUpdate(
+            {
+                user: req.user.userId
+            },
+            {
+                resume: req.file.path
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        );
+
+        if (!profile) {
+            return res.status(404).json({
+                message: "Profile not found"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Resume uploaded successfully",
+            resume: profile.resume
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+    }
+};
 
 module.exports = {
     getMyProfile,
-    updateProfile
+    updateProfile,
+    uploadResume
 };

@@ -4,6 +4,10 @@ const {
     applyForJob,getMyApplications,withdrawApplication,getJobApplicants,updateApplicationStatus,getApplicationById
 } = require("../controllers/applicationController");
 
+const {
+    downloadApplicationResume
+} = require("../controllers/applicationResumeController");
+
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
 
@@ -55,6 +59,14 @@ applicationRouter.patch(
     authMiddleware,
     roleMiddleware("recruiter"),
     updateApplicationStatus
+);
+
+// DOWNLOAD APPLICATION RESUME
+applicationRouter.get(
+    "/:applicationId/resume",
+    authMiddleware,
+    roleMiddleware("recruiter"),
+    downloadApplicationResume
 );
 
 module.exports = applicationRouter;
