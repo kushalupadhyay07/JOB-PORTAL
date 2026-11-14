@@ -67,20 +67,19 @@ const createJob = async (req, res) => {
 
     // 6. Branch validation
     if (branch) {
-
-    const existingBranch = await Branch.findOne({
+      const existingBranch = await Branch.findOne({
         _id: branch,
         company: company,
         isActive: true,
-        verificationStatus: "verified"
-    });
+        verificationStatus: "verified",
+      });
 
-    if (!existingBranch) {
+      if (!existingBranch) {
         return res.status(400).json({
-            message: "Invalid, inactive or unverified branch"
+          message: "Invalid, inactive or unverified branch",
         });
+      }
     }
-}
 
     // 7. Branch required for non-remote jobs
     if (workMode !== "remote" && !branch) {
@@ -414,7 +413,7 @@ const getJobById = async (req, res) => {
       status: {
         $ne: "deleted",
       },
-      moderationStatus: { $ne: "suspended" }
+      moderationStatus: { $ne: "suspended" },
     })
       .populate(
         "company",
@@ -441,6 +440,7 @@ const getJobById = async (req, res) => {
 };
 
 // GET ALL / SEARCH / FILTER ACTIVE JOBS
+
 const getAllJobs = async (req, res) => {
   try {
     const {
@@ -457,14 +457,39 @@ const getAllJobs = async (req, res) => {
       city,
       state,
       country,
+      page: pageQuery,
+      limit: limitQuery,
     } = req.query;
 
+    // 1. Pagination values
+    const page = Number(pageQuery ?? 1);
+    const requestedLimit = Number(limitQuery ?? 10);
+
+    // Validate page and limit
+    if (!Number.isSafeInteger(page) || page < 1) {
+      return res.status(400).json({
+        message: "Page must be a positive integer",
+      });
+    }
+
+    if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1) {
+      return res.status(400).json({
+        message: "Limit must be a positive integer",
+      });
+    }
+
+    // Maximum 50 jobs per request
+    const limit = Math.min(requestedLimit, 50);
+
+    const skip = (page - 1) * limit;
+
+    // 2. Base filter
     let filter = {
       status: "active",
-      moderationStatus: { $ne: "suspended" }
+      moderationStatus: { $ne: "suspended" },
     };
 
-    // Search by title, description or skills
+    // 3. Search by title, description or skills
     if (search) {
       filter.$or = [
         {
@@ -488,12 +513,12 @@ const getAllJobs = async (req, res) => {
       ];
     }
 
-    // Filter by company
+    // 4. Filter by company
     if (company) {
       filter.company = company;
     }
 
-    // Filter by skill
+    // 5. Filter by skills
     if (skills) {
       filter.skills = {
         $regex: skills,
@@ -501,17 +526,17 @@ const getAllJobs = async (req, res) => {
       };
     }
 
-    // Filter by job type
+    // 6. Filter by job type
     if (jobType) {
       filter.jobType = jobType;
     }
 
-    // Filter by work mode
+    // 7. Filter by work mode
     if (workMode) {
       filter.workMode = workMode;
     }
 
-    // Filter by city
+    // 8. Filter by location
     if (city) {
       filter["location.city"] = {
         $regex: city,
@@ -519,7 +544,6 @@ const getAllJobs = async (req, res) => {
       };
     }
 
-    // Filter by state
     if (state) {
       filter["location.state"] = {
         $regex: state,
@@ -527,7 +551,6 @@ const getAllJobs = async (req, res) => {
       };
     }
 
-    // Filter by country
     if (country) {
       filter["location.country"] = {
         $regex: country,
@@ -535,54 +558,65 @@ const getAllJobs = async (req, res) => {
       };
     }
 
-    // Filter by experience
-    if (minExperience !== undefined || maxExperience !== undefined) {
-      filter["experience.minYears"] = {};
-
-      if (minExperience !== undefined) {
-        filter["experience.minYears"].$gte = Number(minExperience);
-      }
-
-      if (maxExperience !== undefined) {
-        filter["experience.maxYears"] = {
-          $lte: Number(maxExperience),
-        };
-      }
+    // 9. Filter by experience
+    if (minExperience !== undefined) {
+      filter["experience.minYears"] = {
+        $gte: Number(minExperience),
+      };
     }
 
-    // Filter by salary
-    if (minSalary !== undefined || maxSalary !== undefined) {
-      filter["salary.min"] = {};
-
-      if (minSalary !== undefined) {
-        filter["salary.min"].$gte = Number(minSalary);
-      }
-
-      if (maxSalary !== undefined) {
-        filter["salary.max"] = {
-          $lte: Number(maxSalary),
-        };
-      }
+    if (maxExperience !== undefined) {
+      filter["experience.maxYears"] = {
+        $lte: Number(maxExperience),
+      };
     }
 
-    // Internship paid / unpaid filter
+    // 10. Filter by salary
+    if (minSalary !== undefined) {
+      filter["salary.min"] = {
+        $gte: Number(minSalary),
+      };
+    }
+
+    if (maxSalary !== undefined) {
+      filter["salary.max"] = {
+        $lte: Number(maxSalary),
+      };
+    }
+
+    // 11. Internship paid / unpaid filter
     if (jobType === "internship" && internshipPaid !== undefined) {
       filter.isPaid = internshipPaid === "true";
     }
 
-    const jobs = await Job.find(filter)
-      .populate(
-        "company",
-        "name logo website industry companySize verificationStatus",
-      )
-      .populate("branch", "name city state country")
-      .sort({
-        createdAt: -1,
-      });
+    // 12. Get total count and paginated jobs
+    const [totalCount, jobs] = await Promise.all([
+      Job.countDocuments(filter),
 
+      Job.find(filter)
+        .populate(
+          "company",
+          "name logo website industry companySize verificationStatus",
+        )
+        .populate("branch", "name city state country")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+    ]);
+
+    // 13. Pagination information
+    const totalPages = Math.ceil(totalCount / limit);
+
+    // 14. Response
     res.status(200).json({
       message: "Jobs retrieved successfully",
       count: jobs.length,
+      totalCount,
+      currentPage: page,
+      limit,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1 && totalPages > 0,
       jobs,
     });
   } catch (error) {
@@ -613,7 +647,7 @@ const getCompanyJobs = async (req, res) => {
     const jobs = await Job.find({
       company: companyId,
       status: "active",
-      moderationStatus: { $ne: "suspended" }
+      moderationStatus: { $ne: "suspended" },
     })
       .populate(
         "company",
@@ -639,101 +673,77 @@ const getCompanyJobs = async (req, res) => {
 
 // GET NEARBY ACTIVE JOBS
 const getNearbyJobs = async (req, res) => {
+  try {
+    const { latitude, longitude, radius = 10 } = req.query;
 
-    try {
-
-        const {
-            latitude,
-            longitude,
-            radius = 10
-        } = req.query;
-
-
-        // Validate latitude and longitude
-        if (latitude === undefined || longitude === undefined) {
-            return res.status(400).json({
-                message: "Latitude and longitude are required"
-            });
-        }
-
-
-        const lat = Number(latitude);
-        const lng = Number(longitude);
-        const radiusKm = Number(radius);
-
-
-        if (
-            Number.isNaN(lat) ||
-            Number.isNaN(lng) ||
-            Number.isNaN(radiusKm)
-        ) {
-            return res.status(400).json({
-                message: "Latitude, longitude and radius must be valid numbers"
-            });
-        }
-
-
-        // Valid latitude range
-        if (lat < -90 || lat > 90) {
-            return res.status(400).json({
-                message: "Invalid latitude"
-            });
-        }
-
-
-        // Valid longitude range
-        if (lng < -180 || lng > 180) {
-            return res.status(400).json({
-                message: "Invalid longitude"
-            });
-        }
-
-
-        if (radiusKm <= 0) {
-            return res.status(400).json({
-                message: "Radius must be greater than 0"
-            });
-        }
-
-
-        const jobs = await Job.find({
-            status: "active",
-            moderationStatus: { $ne: "suspended" },
-            "location.geo": {
-                $near: {
-                    $geometry: {
-                        type: "Point",
-                        coordinates: [lng, lat]
-                    },
-
-                    $maxDistance: radiusKm * 1000
-                }
-            }
-        })
-        .populate(
-            "company",
-            "name logo website industry companySize verificationStatus"
-        )
-        .populate(
-            "branch",
-            "name city state country"
-        );
-
-
-        res.status(200).json({
-            message: "Nearby jobs retrieved successfully",
-            count: jobs.length,
-            jobs
-        });
-
-    } catch (error) {
-
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
-
+    // Validate latitude and longitude
+    if (latitude === undefined || longitude === undefined) {
+      return res.status(400).json({
+        message: "Latitude and longitude are required",
+      });
     }
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    const radiusKm = Number(radius);
+
+    if (Number.isNaN(lat) || Number.isNaN(lng) || Number.isNaN(radiusKm)) {
+      return res.status(400).json({
+        message: "Latitude, longitude and radius must be valid numbers",
+      });
+    }
+
+    // Valid latitude range
+    if (lat < -90 || lat > 90) {
+      return res.status(400).json({
+        message: "Invalid latitude",
+      });
+    }
+
+    // Valid longitude range
+    if (lng < -180 || lng > 180) {
+      return res.status(400).json({
+        message: "Invalid longitude",
+      });
+    }
+
+    if (radiusKm <= 0) {
+      return res.status(400).json({
+        message: "Radius must be greater than 0",
+      });
+    }
+
+    const jobs = await Job.find({
+      status: "active",
+      moderationStatus: { $ne: "suspended" },
+      "location.geo": {
+        $near: {
+          $geometry: {
+            type: "Point",
+            coordinates: [lng, lat],
+          },
+
+          $maxDistance: radiusKm * 1000,
+        },
+      },
+    })
+      .populate(
+        "company",
+        "name logo website industry companySize verificationStatus",
+      )
+      .populate("branch", "name city state country");
+
+    res.status(200).json({
+      message: "Nearby jobs retrieved successfully",
+      count: jobs.length,
+      jobs,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Server error",
+      error: error.message,
+    });
+  }
 };
 
 module.exports = {
@@ -745,5 +755,5 @@ module.exports = {
   getJobById,
   getAllJobs,
   getCompanyJobs,
-    getNearbyJobs,
+  getNearbyJobs,
 };
