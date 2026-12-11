@@ -7,6 +7,30 @@ const User = require("../models/User");
 
 const { createNotification } = require("../services/notificationService");
 
+// ==========================================
+// SAFE INTERVIEW NOTIFICATION HELPER
+// ==========================================
+
+const sendInterviewNotificationSafely = async (
+  recipientId,
+  buildNotification,
+) => {
+  try {
+    // Find notification recipient
+    const recipient = await User.findById(recipientId).select("name email");
+
+    if (!recipient) {
+      return;
+    }
+
+    // Create notification
+    await createNotification(buildNotification(recipient));
+  } catch (error) {
+    // Notification failure should not affect interview operation
+    console.error("Interview notification error:", error.message);
+  }
+};
+
 // SCHEDULE INTERVIEW
 const scheduleInterview = async (req, res) => {
   try {
@@ -91,9 +115,11 @@ const scheduleInterview = async (req, res) => {
     }
 
     // 8. Duration validation
-    if (Number(duration) <= 0) {
+    const durationValue = Number(duration);
+
+    if (!Number.isFinite(durationValue) || durationValue < 1) {
       return res.status(400).json({
-        message: "Duration must be greater than 0",
+        message: "Duration must be a valid number of at least 1 minute",
       });
     }
 
@@ -130,7 +156,7 @@ const scheduleInterview = async (req, res) => {
 
       scheduledAt: interviewTime,
 
-      duration: Number(duration),
+      duration: durationValue,
 
       meetingLink,
       location,
@@ -139,13 +165,10 @@ const scheduleInterview = async (req, res) => {
       status: "scheduled",
     });
 
-    // Get jobseeker details
-    const applicant = await User.findById(application.applicant).select(
-      "name email",
-    );
-
-    if (applicant) {
-      await createNotification({
+    //notify applicant safely
+    await sendInterviewNotificationSafely(
+      application.applicant,
+      (applicant) => ({
         recipient: applicant._id,
         email: applicant.email,
         type: "interview_scheduled",
@@ -154,8 +177,8 @@ const scheduleInterview = async (req, res) => {
         relatedJob: job._id,
         relatedApplication: application._id,
         relatedInterview: interview._id,
-      });
-    }
+      }),
+    );
 
     res.status(201).json({
       message: "Interview scheduled successfully",
@@ -254,13 +277,10 @@ const rescheduleInterview = async (req, res) => {
 
     await interview.save();
 
-    // Get applicant details
-    const applicant = await User.findById(application.applicant).select(
-      "name email",
-    );
-
-    if (applicant) {
-      await createNotification({
+    // Notify applicant safely
+    await sendInterviewNotificationSafely(
+      application.applicant,
+      (applicant) => ({
         recipient: applicant._id,
         email: applicant.email,
         type: "interview_rescheduled",
@@ -269,10 +289,10 @@ const rescheduleInterview = async (req, res) => {
         relatedJob: job._id,
         relatedApplication: application._id,
         relatedInterview: interview._id,
-      });
-    }
+      }),
+    );
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Interview rescheduled successfully",
       interview,
     });
@@ -359,12 +379,10 @@ const cancelInterview = async (req, res) => {
 
     await interview.save();
 
-    const applicant = await User.findById(application.applicant).select(
-      "name email",
-    );
-
-    if (applicant) {
-      await createNotification({
+    // Notify applicant safely
+    await sendInterviewNotificationSafely(
+      application.applicant,
+      (applicant) => ({
         recipient: applicant._id,
         email: applicant.email,
         type: "interview_cancelled",
@@ -373,8 +391,8 @@ const cancelInterview = async (req, res) => {
         relatedJob: job._id,
         relatedApplication: application._id,
         relatedInterview: interview._id,
-      });
-    }
+      }),
+    );
 
     res.status(200).json({
       message: "Interview cancelled successfully",
@@ -443,12 +461,10 @@ const completeInterview = async (req, res) => {
 
     await interview.save();
 
-    const applicant = await User.findById(application.applicant).select(
-      "name email",
-    );
-
-    if (applicant) {
-      await createNotification({
+    // Notify applicant safely
+    await sendInterviewNotificationSafely(
+      application.applicant,
+      (applicant) => ({
         recipient: applicant._id,
         email: applicant.email,
         type: "interview_completed",
@@ -457,10 +473,10 @@ const completeInterview = async (req, res) => {
         relatedJob: job._id,
         relatedApplication: application._id,
         relatedInterview: interview._id,
-      });
-    }
+      }),
+    );
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Interview marked as completed successfully",
       interview,
     });
@@ -523,14 +539,16 @@ const getMyInterviews = async (req, res) => {
     });
   }
 };
-
+// ==========================================
 // CONFIRM INTERVIEW - JOBSEEKER
+// ==========================================
+
 const confirmInterview = async (req, res) => {
   try {
     const { interviewId } = req.params;
 
     // 1. Validate interview ID
-    if (!mongoose.Types.ObjectId.isValid(interviewId)) {
+    if (!mongoose.isValidObjectId(interviewId)) {
       return res.status(400).json({
         message: "Invalid interview ID",
       });
@@ -555,7 +573,7 @@ const confirmInterview = async (req, res) => {
     }
 
     // 4. Only applicant can confirm
-    if (application.applicant.toString() !== req.user.userId) {
+    if (String(application.applicant) !== String(req.user.userId)) {
       return res.status(403).json({
         message: "You are not authorized to confirm this interview",
       });
@@ -568,11 +586,7 @@ const confirmInterview = async (req, res) => {
       });
     }
 
-    // 6. Confirm interview
-    interview.status = "confirmed";
-
-    await interview.save();
-
+    // 6. Verify related job before updating interview
     const job = await Job.findById(application.job);
 
     if (!job) {
@@ -581,32 +595,34 @@ const confirmInterview = async (req, res) => {
       });
     }
 
-    // Get recruiter details
-    const recruiter = await User.findById(interview.scheduledBy).select(
-      "name email",
-    );
+    // 7. Confirm interview
+    interview.status = "confirmed";
+    await interview.save();
 
-    if (recruiter) {
-      await createNotification({
+    // 8. Notify recruiter safely
+    await sendInterviewNotificationSafely(
+      interview.scheduledBy,
+      (recruiter) => ({
         recipient: recruiter._id,
         email: recruiter.email,
         type: "interview_confirmed",
         title: "Interview confirmed",
-        message: `${application.applicant.name || "Candidate"} has confirmed the ${interview.roundName} interview for "${job.title}".`,
+        message: `${application.name || "Candidate"} has confirmed the ${interview.roundName} interview for "${job.title}".`,
         relatedJob: job._id,
         relatedApplication: application._id,
         relatedInterview: interview._id,
-      });
-    }
+      }),
+    );
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Interview confirmed successfully",
       interview,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Confirm interview error:", error);
+
+    return res.status(500).json({
       message: "Server error",
-      error: error.message,
     });
   }
 };

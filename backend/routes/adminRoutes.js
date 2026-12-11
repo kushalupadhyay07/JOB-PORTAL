@@ -12,6 +12,7 @@ const {
   getPendingBranchRequests,
   approveBranchRequest,
   rejectBranchRequest,
+
   getAllUsers,
   getUserById,
   updateUserStatus,
@@ -21,12 +22,25 @@ const {
   getAllAdminJobs,
   getAdminJobById,
   updateJobModerationStatus,
+
+  getRecruiterCompanyRequestIdentityProof,
+
+  getAdminProfile,
+  updateAdminProfile,
 } = require("../controllers/adminController");
 
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
 
 const adminRouter = express.Router();
+
+// Get logged-in admin profile
+adminRouter.get(
+  "/admin/profile",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getAdminProfile,
+);
 
 // GET PENDING COMPANY REQUESTS
 adminRouter.get(
@@ -146,8 +160,6 @@ adminRouter.get(
   getRecruiterById,
 );
 
-
-
 // GET SINGLE JOB - ADMIN ONLY
 adminRouter.get(
   "/admin/jobs/:id",
@@ -162,6 +174,22 @@ adminRouter.patch(
   authMiddleware,
   roleMiddleware("admin"),
   updateJobModerationStatus,
+);
+
+// VIEW RECRUITER IDENTITY PROOF - ADMIN ONLY
+adminRouter.get(
+  "/admin/recruiter-company-requests/:id/identity-proof",
+  authMiddleware,
+  roleMiddleware("admin"),
+  getRecruiterCompanyRequestIdentityProof,
+);
+
+// Update logged-in admin profile
+adminRouter.patch(
+  "/admin/profile",
+  authMiddleware,
+  roleMiddleware("admin"),
+  updateAdminProfile,
 );
 
 module.exports = adminRouter;

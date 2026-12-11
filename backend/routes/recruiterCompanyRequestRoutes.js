@@ -7,17 +7,10 @@ const {
 
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
+const identityProofUpload = require("../middleware/identityProofUpload");   
 
 const recruiterCompanyRequestRouter = express.Router();
 
-
-// CREATE COMPANY JOIN REQUEST
-recruiterCompanyRequestRouter.post(
-    "/recruiter-company-requests",
-    authMiddleware,
-    roleMiddleware("recruiter"),
-    createRecruiterCompanyRequest
-);
 
 
 // GET MY COMPANY REQUESTS
@@ -28,5 +21,13 @@ recruiterCompanyRequestRouter.get(
     getMyCompanyRequests
 );
 
+// CREATE COMPANY JOIN / CHANGE REQUEST
+recruiterCompanyRequestRouter.post(
+  "/recruiter-company-requests",
+  authMiddleware,
+  roleMiddleware("recruiter"),
+  identityProofUpload.single("identityProof"),
+  createRecruiterCompanyRequest
+);
 
 module.exports = recruiterCompanyRequestRouter;

@@ -4,112 +4,120 @@ const path = require("path");
 
 const Application = require("../models/Application");
 
+// ==========================================
 // DOWNLOAD APPLICATION RESUME
+// RECRUITER - OWN JOB ONLY
+// ==========================================
+
 const downloadApplicationResume = async (req, res) => {
-    try {
-        const { applicationId } = req.params;
+  try {
+    const { applicationId } = req.params;
 
-        // 1. Application ID validate karo
-        if (!mongoose.isValidObjectId(applicationId)) {
-            return res.status(400).json({
-                message: "Invalid application ID"
-            });
-        }
+    // 1. Validate application ID
+    if (!mongoose.isValidObjectId(applicationId)) {
+      return res.status(400).json({
+        message: "Invalid application ID",
+      });
+    }
 
-        // 2. Application aur uski job ka recruiter find karo
-        const application = await Application.findById(
-            applicationId
-        ).populate("job", "recruiter");
+    // 2. Find application and associated job recruiter
+    const application = await Application.findById(applicationId).populate(
+      "job",
+      "recruiter",
+    );
 
-        if (!application) {
-            return res.status(404).json({
-                message: "Application not found"
-            });
-        }
+    if (!application) {
+      return res.status(404).json({
+        message: "Application not found",
+      });
+    }
 
-        if (!application.job) {
-            return res.status(404).json({
-                message: "Associated job not found"
-            });
-        }
+    if (!application.job) {
+      return res.status(404).json({
+        message: "Associated job not found",
+      });
+    }
 
-        // 3. Check karo ki logged-in recruiter isi job ka owner hai
-        if (
-            String(application.job.recruiter) !==
-            String(req.user.userId)
-        ) {
-            return res.status(403).json({
-                message: "You are not authorized to access this resume"
-            });
-        }
+    // 3. Verify recruiter ownership
+    if (String(application.job.recruiter) !== String(req.user.userId)) {
+      return res.status(403).json({
+        message: "You are not authorized to access this resume",
+      });
+    }
 
-        // 4. Resume reference check karo
-        if (!application.resume) {
-            return res.status(404).json({
-                message: "Resume not found"
-            });
-        }
+    // 4. Validate stored resume reference
+    if (!application.resume) {
+      return res.status(404).json({
+        message: "Resume not found",
+      });
+    }
 
-        // 5. Resume folder ke andar ka absolute path banao
-        const resumeRoot = path.resolve(
-            __dirname,
-            "..",
-            "uploads",
-            "resumes"
-        );
+    const storedPath = String(application.resume).replace(/\\/g, "/");
 
-        const resumePath = path.resolve(
-            __dirname,
-            "..",
-            application.resume
-        );
+    // Accept only uploads/resumes/<filename>
+    const resumePathMatch = storedPath.match(/^\/?uploads\/resumes\/([^/]+)$/);
 
-        // 6. Ensure karo ki path resumes folder ke andar hi hai
-        if (!resumePath.startsWith(resumeRoot + path.sep)) {
-            return res.status(400).json({
-                message: "Invalid resume path"
-            });
-        }
+    if (!resumePathMatch) {
+      return res.status(400).json({
+        message: "Invalid resume path",
+      });
+    }
 
-        // 7. Check karo ki file exist karti hai
-        const fileInfo = await fs.promises.stat(resumePath);
+    const fileName = resumePathMatch[1];
 
-        if (!fileInfo.isFile()) {
-            return res.status(404).json({
-                message: "Resume file not found"
-            });
-        }
+    if (fileName === "." || fileName === "..") {
+      return res.status(400).json({
+        message: "Invalid resume filename",
+      });
+    }
 
-        // 8. Resume download karwao
-        return res.download(
-            resumePath,
-            path.basename(resumePath),
-            (error) => {
-                if (error && !res.headersSent) {
-                    console.error(error);
+    // 5. Resolve the file strictly inside uploads/resumes
+    const resumeRoot = path.resolve(__dirname, "..", "uploads", "resumes");
 
-                    return res.status(500).json({
-                        message: "Unable to download resume"
-                    });
-                }
-            }
-        );
+    const resumePath = path.resolve(resumeRoot, fileName);
 
-    } catch (error) {
-        if (error.code === "ENOENT") {
-            return res.status(404).json({
-                message: "Resume file not found"
-            });
-        }
+    const relativePath = path.relative(resumeRoot, resumePath);
 
-        console.error(error);
+    if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+      return res.status(400).json({
+        message: "Invalid resume path",
+      });
+    }
+
+    // 6. Check file existence
+    const fileInfo = await fs.promises.stat(resumePath);
+
+    if (!fileInfo.isFile()) {
+      return res.status(404).json({
+        message: "Resume file not found",
+      });
+    }
+
+    // 7. Download resume
+    return res.download(resumePath, fileName, (error) => {
+      if (error && !res.headersSent) {
+        console.error("Resume download error:", error);
 
         return res.status(500).json({
-            message: "Server error"
+          message: "Unable to download resume",
         });
+      }
+    });
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return res.status(404).json({
+        message: "Resume file not found",
+      });
     }
+
+    console.error("Download application resume error:", error);
+
+    return res.status(500).json({
+      message: "Server error",
+    });
+  }
 };
 
 module.exports = {
-    downloadApplicationResume
+  downloadApplicationResume,
 };

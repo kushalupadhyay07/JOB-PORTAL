@@ -1,15 +1,40 @@
+const mongoose = require("mongoose");
+const fs = require("fs");
+
 const RecruiterCompanyRequest = require("../models/RecruiterCompanyRequest");
 const Company = require("../models/Company");
 const User = require("../models/User");
 const { createNotification } = require("../services/notificationService");
+const RecruiterProfile = require("../models/RecruiterProfile");
 
-// SEND COMPANY JOIN REQUEST
+
+/// SEND COMPANY JOIN / CHANGE REQUEST
 const createRecruiterCompanyRequest = async (req, res) => {
-  try {
-    const { company, workEmail, designation, linkedinProfile, identityProof } =
-      req.body;
+  let requestSaved = false;
 
-    // Check company exists
+  try {
+    const {
+      company,
+      workEmail,
+      designation,
+      linkedinProfile,
+    } = req.body;
+
+    // 1. Identity proof is mandatory
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Identity proof image is required",
+      });
+    }
+
+    // 2. Validate company ID
+    if (!mongoose.isValidObjectId(company)) {
+      return res.status(400).json({
+        message: "Invalid company ID",
+      });
+    }
+
+    // 3. Find company
     const existingCompany = await Company.findById(company);
 
     if (!existingCompany) {
@@ -18,30 +43,50 @@ const createRecruiterCompanyRequest = async (req, res) => {
       });
     }
 
-    // Only verified companies can be requested
+    // 4. Only verified companies allowed
     if (existingCompany.verificationStatus !== "verified") {
       return res.status(400).json({
         message: "You can only request to join a verified company",
       });
     }
 
-    // Check existing pending request
+    // 5. Find recruiter profile
+    const recruiterProfile = await RecruiterProfile.findOne({
+      user: req.user.userId,
+    });
+
+    if (!recruiterProfile) {
+      return res.status(404).json({
+        message: "Recruiter profile not found",
+      });
+    }
+
+    // 6. Prevent requesting current company
+    if (
+      recruiterProfile.company &&
+      String(recruiterProfile.company) === String(company)
+    ) {
+      return res.status(400).json({
+        message: "You are already associated with this company",
+      });
+    }
+
+    // 7. Prevent multiple pending requests
     const pendingRequest = await RecruiterCompanyRequest.findOne({
       recruiter: req.user.userId,
-      company: company,
       status: "pending",
     });
 
     if (pendingRequest) {
-      return res.status(400).json({
-        message: "Request is already pending",
+      return res.status(409).json({
+        message: "You already have a pending company request",
       });
     }
 
-    // Check if already approved
+    // 8. Check previous approved request
     const approvedRequest = await RecruiterCompanyRequest.findOne({
       recruiter: req.user.userId,
-      company: company,
+      company,
       status: "approved",
     });
 
@@ -51,46 +96,96 @@ const createRecruiterCompanyRequest = async (req, res) => {
       });
     }
 
+    // 9. Determine request type
+    const requestType = recruiterProfile.company ? "change" : "join";
+
+    // 10. Create request and save only the private filename
     const request = await RecruiterCompanyRequest.create({
       recruiter: req.user.userId,
       company,
+      requestType,
+      previousCompany: recruiterProfile.company || undefined,
       workEmail,
       designation,
       linkedinProfile,
-      identityProof,
+      identityProof: req.file.filename,
       status: "pending",
     });
 
-    // Find all admins
-    const admins = await User.find({
-      role: "admin",
-    }).select("name email");
+    requestSaved = true;
 
-    // Notify every admin
-    for (const admin of admins) {
-      await createNotification({
-        recipient: admin._id,
-        email: admin.email,
-        type: "recruiter_company_submitted",
-        title: "New recruiter-company association request",
-        message:
-          "A recruiter has submitted a request to associate with a company. Please review the request.",
-        relatedRecruiterCompanyRequest: request._id,
-        relatedCompany: request.company,
+    // 11. Notify admins safely
+    try {
+      const admins = await User.find({
+        role: "admin",
+      }).select("name email");
+
+      const notificationResults = await Promise.allSettled(
+        admins.map((admin) =>
+          createNotification({
+            recipient: admin._id,
+            email: admin.email,
+            type: "recruiter_company_submitted",
+            title: "New recruiter-company association request",
+            message:
+              "A recruiter has submitted a company association request for admin review.",
+            relatedRecruiterCompanyRequest: request._id,
+            relatedCompany: request.company,
+          }),
+        ),
+      );
+
+      notificationResults.forEach((result) => {
+        if (result.status === "rejected") {
+          console.error(
+            "Admin notification failed:",
+            result.reason?.message,
+          );
+        }
       });
+    } catch (notificationError) {
+      console.error(
+        "Admin notification process failed:",
+        notificationError.message,
+      );
     }
 
-    res.status(201).json({
-      message: "Company join request submitted successfully",
+    return res.status(201).json({
+      message:
+        requestType === "change"
+          ? "Company change request submitted successfully"
+          : "Company join request submitted successfully",
       request,
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Create recruiter company request error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "You already have a pending company request",
+      });
+    }
+
+    return res.status(500).json({
       message: "Server error",
-      error: error.message,
     });
+  } finally {
+    // Delete uploaded image if request was not saved
+    if (!requestSaved && req.file?.path) {
+      try {
+        await fs.promises.unlink(req.file.path);
+      } catch (cleanupError) {
+        if (cleanupError.code !== "ENOENT") {
+          console.error(
+            "Identity proof cleanup failed:",
+            cleanupError.message,
+          );
+        }
+      }
+    }
   }
 };
+
 
 // GET MY COMPANY REQUESTS
 const getMyCompanyRequests = async (req, res) => {
@@ -99,6 +194,7 @@ const getMyCompanyRequests = async (req, res) => {
       recruiter: req.user.userId,
     })
       .populate("company", "name logo website verificationStatus")
+      .populate("previousCompany", "name logo website verificationStatus")
       .sort({
         createdAt: -1,
       });

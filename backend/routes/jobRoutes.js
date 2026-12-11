@@ -39,6 +39,8 @@ jobRouter.get(
 // GET NEARBY JOBS
 jobRouter.get(
     "/jobs/nearby",
+    authMiddleware,
+    roleMiddleware("jobseeker"),
     getNearbyJobs
 );
 

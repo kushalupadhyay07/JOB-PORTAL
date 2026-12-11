@@ -1,64 +1,54 @@
 const express = require("express");
 const { body } = require("express-validator");
 
-const { registerUser,loginUser,verifyEmail, resendOTP } = require("../controllers/authController");
+const {
+  registerUser,
+  loginUser,
+  verifyEmail,
+  resendOTP,
+} = require("../controllers/authController");
 const authMiddleware = require("../middleware/authMiddleware");
 const validationMiddleware = require("../middleware/validationMiddleware");
 
 const authRouter = express.Router();
 
 authRouter.post(
-    "/register",
+  "/register",
 
-    [
-        body("name")
-            .trim()
-            .notEmpty()
-            .withMessage("Name is required"),
+  [
+    body("name").trim().notEmpty().withMessage("Name is required"),
 
-        body("email")
-            .trim()
-            .isEmail()
-            .withMessage("Please enter a valid email"),
+    body("email").trim().isEmail().withMessage("Please enter a valid email"),
 
-        body("password")
-            .isLength({ min: 6 })
-            .withMessage("Password must be at least 6 characters long"),
+    body("password")
+      .isLength({ min: 6 })
+      .withMessage("Password must be at least 6 characters long"),
 
-        body("confirmPassword")
-            .notEmpty()
-            .withMessage("Confirm password is required")
-            .custom((value, { req }) => {
+    body("confirmPassword")
+      .notEmpty()
+      .withMessage("Confirm password is required")
+      .custom((value, { req }) => {
+        if (value !== req.body.password) {
+          throw new Error("Passwords do not match");
+        }
 
-                if (value !== req.body.password) {
-                    throw new Error("Passwords do not match");
-                }
+        return true;
+      }),
 
-                return true;
-            }),
+    body("role")
+      .notEmpty()
+      .withMessage("Please select an account type")
+      .isIn(["jobseeker", "recruiter"])
+      .withMessage("Invalid role"),
+  ],
 
-        body("role")
-            .optional()
-            .isIn(["jobseeker", "recruiter"])
-            .withMessage("Invalid role")
-    ],
+  validationMiddleware,
 
-    validationMiddleware,
-
-    registerUser
+  registerUser,
 );
 authRouter.post("/login", loginUser);
 
-
-
-
-authRouter.post(
-    "/verify-email",
-    verifyEmail
-);
-authRouter.post(
-    "/resend-otp",
-    resendOTP
-);
+authRouter.post("/verify-email", verifyEmail);
+authRouter.post("/resend-otp", resendOTP);
 
 module.exports = authRouter;

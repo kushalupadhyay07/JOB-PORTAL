@@ -1,14 +1,15 @@
-let express = require('express');
+let express = require("express");
 let app = express();
-let mongoose =require('mongoose');
+let mongoose = require("mongoose");
 const dotenv = require("dotenv");
+const path = require("path");
 dotenv.config();
 const MONGODB_URI = process.env.MONGODB_URI;
 
-//Router 
+//Router
 const authRouter = require("./routes/authRoutes");
 const applicationRoutes = require("./routes/applicationRoutes");
-const jobRouter = require('./routes/jobRoutes');
+const jobRouter = require("./routes/jobRoutes");
 const jobseekerProfileRouter = require("./routes/jobseekerProfileRoutes");
 const recruiterProfileRouter = require("./routes/recruiterProfileRoutes");
 const companyRouter = require("./routes/companyRoutes");
@@ -21,18 +22,20 @@ const interviewRouter = require("./routes/interviewRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const savedrouter = require("./routes/savedJobRoutes");
 
-
-
-let cors = require('cors');
+let cors = require("cors");
 
 app.use(cors());
-
 
 app.use(express.json()); // json request ko parse karne ke liey use hota hai mtlv react se jo bhi data bhejte hai usko parse karne ke liey use hota hai
 
 app.use(express.urlencoded({ extended: true }));
 
-
+// Serve uploaded files
+// Serve only public profile images
+app.use(
+  "/uploads/profile-images",
+  express.static(path.join(__dirname, "uploads", "profile-images")),
+);
 
 app.use("/api/auth", authRouter);
 app.use("/api", jobRouter);
@@ -49,8 +52,13 @@ app.use("/api", interviewRouter);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/saved-jobs", savedrouter);
 
-mongoose.connect(MONGODB_URI).then(()=>{
-    app.listen(3000,()=>{
-        console.log('Server is running on port 3000');
+mongoose
+  .connect(MONGODB_URI)
+  .then(() => {
+    app.listen(3000, () => {
+      console.log("Server is running on port 3000");
     });
-}).catch((err)=>{console.error('Error connecting to MongoDB:', err)});
+  })
+  .catch((err) => {
+    console.error("Error connecting to MongoDB:", err);
+  });
