@@ -83,10 +83,10 @@ function RecruiterCTA() {
 
             {/* Hiring Process Link */}
             <a
-              href="#how-it-works"
+              href="/for-employers#how-it-works"
               className="mt-9 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-blue-900 transition-all hover:-translate-y-0.5 hover:bg-blue-50"
             >
-              Explore How It Works
+              Explore For Employers
               <ArrowRight size={18} />
             </a>
           </div>

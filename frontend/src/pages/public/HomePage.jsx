@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import HeroSection from "../../components/home/HeroSection";
 import CompanyShowcase from "../../components/home/CompanyShowcase";
@@ -11,11 +11,12 @@ import { getJobs } from "../../services/jobService";
 import { getCompanies } from "../../services/companyService";
 
 function HomePage() {
+  const navigate = useNavigate();
+
   const [jobs, setJobs] = useState([]);
   const [companies, setCompanies] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
 
   // Fetch initial homepage data
@@ -32,11 +33,9 @@ function HomePage() {
 
         setJobs(jobData.jobs || []);
         setCompanies(companyData.companies || []);
-
       } catch (err) {
         setError(
-          err.response?.data?.message ||
-          "Unable to load homepage data."
+          err.response?.data?.message || "Unable to load homepage data.",
         );
       } finally {
         setLoading(false);
@@ -46,75 +45,51 @@ function HomePage() {
     fetchHomeData();
   }, []);
 
-  // Search jobs
-  const handleSearch = async ({ search, city }) => {
-    try {
-      setSearching(true);
-      setError("");
+  // Navigate to Jobs Page with search filters
+  const handleSearch = ({ search, city }) => {
+    const params = new URLSearchParams();
 
-      const params = {
-        page: 1,
-        limit: 6,
-      };
-
-      if (search) params.search = search;
-      if (city) params.city = city;
-
-      const data = await getJobs(params);
-
-      setJobs(data.jobs || []);
-
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        "Unable to search jobs."
-      );
-    } finally {
-      setSearching(false);
+    if (search) {
+      params.set("search", search);
     }
+
+    if (city) {
+      params.set("city", city);
+    }
+
+    params.set("page", "1");
+
+    navigate({
+      pathname: "/jobs",
+      search: `?${params.toString()}`,
+    });
   };
 
   return (
     <>
-     
+      {/* Hero Section */}
+      <HeroSection onSearch={handleSearch} />
 
-      <main>
+      {/* API Error */}
+      {error && (
+        <div className="mx-auto max-w-7xl px-4 pt-6">
+          <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600">
+            {error}
+          </p>
+        </div>
+      )}
 
-        {/* Hero Section */}
-        <HeroSection
-          onSearch={handleSearch}
-          isSearching={searching}
-        />
+      {/* Verified Companies */}
+      <CompanyShowcase companies={companies} loading={loading} />
 
-        {/* API Error */}
-        {error && (
-          <div className="mx-auto max-w-7xl px-4 pt-6">
-            <p className="rounded-lg bg-red-50 p-4 text-sm text-red-600">
-              {error}
-            </p>
-          </div>
-        )}
+      {/* Latest Jobs */}
+      <LatestJobs jobs={jobs} loading={loading} />
 
-        {/* Verified Companies */}
-        <CompanyShowcase
-          companies={companies}
-          loading={loading}
-        />
+      {/* How It Works */}
+      <HowItWorks />
 
-        {/* Latest Jobs */}
-        <LatestJobs
-          jobs={jobs}
-          loading={loading || searching}
-        />
-
-        {/* How It Works */}
-        <HowItWorks />
-
-        {/* Recruiter Section */}
-        <RecruiterCTA />
-
-      </main>
-
+      {/* Recruiter Section */}
+      <RecruiterCTA />
     </>
   );
 }

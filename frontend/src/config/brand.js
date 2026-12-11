@@ -1,5 +1,5 @@
 export const BRAND = {
-  name: "JobPortal",
+  name: "AVSAR®",
 
   tagline: "Your Next Career Opportunity Starts Here.",
 

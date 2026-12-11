@@ -7,30 +7,37 @@ import {
   GraduationCap,
 } from "lucide-react";
 
+import { Link } from "react-router-dom";
 import { BRAND } from "../../config/brand";
 
 const footerGroups = [
   {
     title: "For Jobseekers",
     links: [
-      { label: "Find Jobs", href: "#jobs" },
-      { label: "Explore Companies", href: "#companies" },
-      { label: "How It Works", href: "#how-it-works" },
+      { label: "Find Jobs", to: "/jobs" },
+      { label: "Explore Companies", to: "/companies" },
+      { label: "How It Works", href: "/#how-it-works" },
     ],
   },
   {
     title: "For Employers",
     links: [
-      { label: "Start Hiring", href: "#employers" },
-      { label: "Hiring Process", href: "#employers" },
+      { label: "Start Hiring", href: "/login" },
+      { label: "Hiring Process", href: "/for-employers" },
     ],
   },
   {
     title: "Explore Opportunities",
     links: [
-      { label: "Latest Jobs", href: "#jobs" },
-      { label: "Full-time Jobs", href: "#jobs" },
-      { label: "Internships", href: "#jobs" },
+      { label: "Latest Jobs", to: "/jobs" },
+      {
+        label: "Full-time Jobs",
+        to: "/jobs?jobType=full-time&page=1",
+      },
+      {
+        label: "Internships",
+        to: "/jobs?jobType=internship&page=1",
+      },
     ],
   },
 ];
@@ -63,8 +70,8 @@ function Footer() {
         <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
           {/* Brand Section */}
           <div className="max-w-sm">
-            <a
-              href="/"
+            <Link
+              to="/"
               aria-label={`${BRAND.name} homepage`}
               className="inline-flex items-center gap-3"
             >
@@ -75,7 +82,7 @@ function Footer() {
               <span className="text-2xl font-extrabold tracking-tight">
                 {BRAND.name}
               </span>
-            </a>
+            </Link>
 
             <h3 className="mt-7 text-lg font-semibold leading-relaxed text-white">
               {BRAND.tagline}
@@ -116,17 +123,31 @@ function Footer() {
               <ul className="mt-6 space-y-4">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <a
-                      href={link.href}
-                      className="group inline-flex items-center gap-2 text-sm text-slate-400 transition-colors duration-200 hover:text-white"
-                    >
-                      {link.label}
+                    {link.to ? (
+                      <Link
+                        to={link.to}
+                        className="group inline-flex items-center gap-2 text-sm text-slate-400 transition-colors duration-200 hover:text-white"
+                      >
+                        {link.label}
 
-                      <ArrowUpRight
-                        size={14}
-                        className="opacity-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
-                      />
-                    </a>
+                        <ArrowUpRight
+                          size={14}
+                          className="opacity-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
+                        />
+                      </Link>
+                    ) : (
+                      <a
+                        href={link.href}
+                        className="group inline-flex items-center gap-2 text-sm text-slate-400 transition-colors duration-200 hover:text-white"
+                      >
+                        {link.label}
+
+                        <ArrowUpRight
+                          size={14}
+                          className="opacity-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:opacity-100"
+                        />
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

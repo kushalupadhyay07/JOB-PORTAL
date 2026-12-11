@@ -16,3 +16,9 @@ export const getCompanyById = async (companyId) => {
 
   return response.data;
 };
+
+// Get verified and active branches of a company
+export const getCompanyBranches = async (companyId) => {
+  const response = await api.get(`/companies/${companyId}/branches`);
+  return response.data;
+};
