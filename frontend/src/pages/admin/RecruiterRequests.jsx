@@ -153,24 +153,9 @@ function RecruiterRequests() {
       setProofLoading(request._id);
       setError("");
 
-      const blob = await getAdminRecruiterIdentityProof(request._id);
+      const response = await getAdminRecruiterIdentityProof(request._id);
 
-      const contentType = blob.type || "application/octet-stream";
-
-      const fileBlob = new Blob([blob], {
-        type: contentType,
-      });
-
-      const fileUrl = URL.createObjectURL(fileBlob);
-
-      const link = document.createElement("a");
-      link.href = fileUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.click();
-
-      // Keep the object URL available briefly for the new tab.
-      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+      window.open(response.url, "_blank", "noopener,noreferrer");
     } catch (err) {
       setError(err.response?.data?.message || "Unable to open identity proof.");
     } finally {
@@ -497,7 +482,10 @@ function RecruiterRequests() {
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-slate-500">
-                      <ExternalLink  size={16} className="shrink-0 text-slate-400" />
+                      <ExternalLink
+                        size={16}
+                        className="shrink-0 text-slate-400"
+                      />
 
                       {request.linkedinProfile ? (
                         <a

@@ -71,12 +71,10 @@ export const rejectAdminRecruiterRequest = async (
 export const getAdminRecruiterIdentityProof = async (requestId) => {
   const response = await api.get(
     `/admin/recruiter-company-requests/${requestId}/identity-proof`,
-    { responseType: "blob" },
   );
 
   return response.data;
 };
-
 // RECRUITERS
 export const getAdminRecruiters = async () => {
   const response = await api.get("/admin/recruiters");

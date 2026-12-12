@@ -507,15 +507,23 @@ export default function ApplicantsPage() {
   // --------------------------------------------------
 
   const ProfileModal = () => {
-    if (!selectedApplicant) return null;
-
     const profile = profileData?.profile || {};
     const application = profileData?.application || {};
-    const applicant = application.applicant || {};
-    const profileImage = profile.profileImage
-      ? `${import.meta.env.VITE_API_BASE_URL.replace("/api", "")}${profile.profileImage}`
-      : "";
+
+    // Cloudinary returns an absolute URL
+    const profileImage = profile.profileImage || "";
+
+    // Profile image error state
     const [imageError, setImageError] = useState(false);
+
+    // Reset image error when applicant changes
+    useEffect(() => {
+      setImageError(false);
+    }, [profileImage]);
+
+    if (!selectedApplicant) return null;
+
+    const applicant = application.applicant || {};
 
     const name = applicant.name || getApplicantName(selectedApplicant);
     const email = applicant.email || getApplicantEmail(selectedApplicant);
@@ -529,7 +537,7 @@ export default function ApplicantsPage() {
     const projects = Array.isArray(profile.projects) ? profile.projects : [];
 
     const socialLinks = profile.socialLinks || {};
-    const location = profile.location || {};
+    const location = profile.location || {};  
 
     const Section = ({ title, icon: Icon, children }) => (
       <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
