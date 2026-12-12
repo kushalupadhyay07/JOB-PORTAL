@@ -276,82 +276,21 @@ const getPendingRecruiterCompanyRequests = async (req, res) => {
 
 const getRecruiterCompanyRequestIdentityProof = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    // 1. Validate request ID
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
-        message: "Invalid request ID",
-      });
-    }
-
-    // 2. Find request
-    const request =
-      await RecruiterCompanyRequest.findById(id).select("identityProof");
+    const request = await RecruiterCompanyRequest.findById(
+      req.params.id,
+    ).select("identityProof.url");
 
     if (!request) {
       return res.status(404).json({
-        message: "Recruiter company request not found",
+        message: "Request not found",
       });
     }
 
-    // 3. Check identity proof
-    if (!request.identityProof) {
-      return res.status(404).json({
-        message: "Identity proof not available",
-      });
-    }
-
-    // 4. Validate stored filename
-    const fileName = path.basename(request.identityProof);
-
-    if (
-      fileName !== request.identityProof ||
-      !/\.(jpg|jpeg|png|webp)$/i.test(fileName)
-    ) {
-      return res.status(400).json({
-        message: "Invalid identity proof file",
-      });
-    }
-
-    // 5. Locate private image
-    const uploadDir = path.resolve(__dirname, "../uploads/identity-proofs");
-
-    const filePath = path.join(uploadDir, fileName);
-
-    // 6. Verify file exists
-    const fileInfo = await fs.promises.stat(filePath);
-
-    if (!fileInfo.isFile()) {
-      return res.status(404).json({
-        message: "Identity proof image not found",
-      });
-    }
-
-    // 7. Prevent caching of sensitive document
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-
-    // 8. Send image to authorized admin
-    return res.sendFile(filePath, (error) => {
-      if (error) {
-        console.error("Identity proof viewing error:", error.message);
-
-        if (!res.headersSent) {
-          res.status(500).json({
-            message: "Unable to display identity proof",
-          });
-        }
-      }
+    return res.status(200).json({
+      url: request.identityProof.url,
     });
   } catch (error) {
-    if (error.code === "ENOENT") {
-      return res.status(404).json({
-        message: "Identity proof image not found",
-      });
-    }
-
-    console.error("Get identity proof error:", error);
+    console.error(error);
 
     return res.status(500).json({
       message: "Server error",
@@ -1351,10 +1290,6 @@ const updateJobModerationStatus = async (req, res) => {
   }
 };
 
-
-
-
-
 // GET ADMIN PROFILE
 const getAdminProfile = async (req, res) => {
   try {
@@ -1378,7 +1313,6 @@ const getAdminProfile = async (req, res) => {
         user: userId,
       });
     }
-   
 
     return res.status(200).json({
       message: "Admin profile fetched successfully",
@@ -1406,11 +1340,7 @@ const updateAdminProfile = async (req, res) => {
       });
     }
 
-    const {
-      phone,
-      bio,
-      location,
-    } = req.body;
+    const { phone, bio, location } = req.body;
 
     // Only allow these profile fields to be updated
     const updateData = {};
@@ -1460,8 +1390,6 @@ const updateAdminProfile = async (req, res) => {
     });
   }
 };
-
-
 
 module.exports = {
   getPendingCompanyRequests,

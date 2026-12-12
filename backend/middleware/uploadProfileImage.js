@@ -1,23 +1,28 @@
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
 
-const uploadDir = path.join(__dirname, "../uploads/profile-images");
+// OLD CODE: Local storage using multer.diskStorage()
+// const fs = require("fs");
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    fs.mkdirSync(uploadDir, { recursive: true });
-    cb(null, uploadDir);
-  },
+// const uploadDir = path.join(__dirname, "../uploads/profile-images");
 
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
+// const storage = multer.diskStorage({
+//   destination: (req, file, cb) => {
+//     fs.mkdirSync(uploadDir, { recursive: true });
+//     cb(null, uploadDir);
+//   },
 
-    const uniqueName = `profile-${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
+//   filename: (req, file, cb) => {
+//     const extension = path.extname(file.originalname).toLowerCase();
 
-    cb(null, uniqueName);
-  },
-});
+//     const uniqueName = `profile-${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
+
+//     cb(null, uniqueName);
+//   },
+// });
+
+// NEW CODE: Temporary storage in memory
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const allowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];

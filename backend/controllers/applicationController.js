@@ -154,10 +154,10 @@ const applyForJob = async (req, res) => {
       });
     }
 
-    // Normalize Windows / Unix path separators
+    // OLD CODE: Local disk storage resume validation
+    /*
     const normalizedPath = storedResume.replace(/\\/g, "/");
 
-    // Accept only files inside uploads/resumes
     const resumeMatch = normalizedPath.match(/^\/?uploads\/resumes\/([^/]+)$/);
 
     if (!resumeMatch) {
@@ -168,7 +168,6 @@ const applyForJob = async (req, res) => {
 
     const fileName = resumeMatch[1];
 
-    // Prevent invalid filenames
     if (
       fileName === "." ||
       fileName === ".." ||
@@ -179,14 +178,12 @@ const applyForJob = async (req, res) => {
       });
     }
 
-    // Allow only PDF, DOC and DOCX
     if (!/\.(pdf|doc|docx)$/i.test(fileName)) {
       return res.status(400).json({
         message: "Invalid resume file format",
       });
     }
 
-    // 12. Verify Actual Resume File Exists
     const resumeRoot = path.resolve(__dirname, "..", "uploads", "resumes");
 
     try {
@@ -196,7 +193,6 @@ const applyForJob = async (req, res) => {
 
       const relativePath = path.relative(realRoot, realFilePath);
 
-      // Prevent directory traversal and symlink access outside resume folder
       if (
         !relativePath ||
         relativePath.startsWith("..") ||
@@ -224,10 +220,24 @@ const applyForJob = async (req, res) => {
       throw fileError;
     }
 
-    // Store a consistent application-time resume reference
     const resume = `/uploads/resumes/${fileName}`;
+    */
 
-    // 13. Validate Cover Letter
+    // NEW CODE: Cloudinary resume validation
+    const resumeMatch = storedResume.match(
+      /^jobportal\/resume\/resume-[a-f\d]{24}-\d+\.(pdf|doc|docx)$/i,
+    );
+
+    if (!resumeMatch) {
+      return res.status(400).json({
+        message: "Invalid resume reference. Please upload your resume again",
+      });
+    }
+
+    // Store Cloudinary public_id
+    const resume = storedResume;
+
+    // 12. Validate Cover Letter
     if (
       coverLetter !== undefined &&
       coverLetter !== null &&
@@ -246,7 +256,7 @@ const applyForJob = async (req, res) => {
       });
     }
 
-    // 14. Create Application
+    // 13. Create Application
     const application = await Application.create({
       job: job._id,
       applicant: user._id,
@@ -261,7 +271,7 @@ const applyForJob = async (req, res) => {
       status: "applied",
     });
 
-    // 15. Notify Jobseeker
+    // 14. Notify Jobseeker
     try {
       await sendNotificationSafely({
         recipient: user._id,
@@ -279,7 +289,7 @@ const applyForJob = async (req, res) => {
       );
     }
 
-    // 16. Notify Recruiter
+    // 15. Notify Recruiter
     try {
       const recruiter = await User.findById(job.recruiter).select("name email");
 
@@ -301,7 +311,7 @@ const applyForJob = async (req, res) => {
       );
     }
 
-    // 17. Success Response
+    // 16. Success Response
     return res.status(201).json({
       message: "Job application submitted successfully",
       application,

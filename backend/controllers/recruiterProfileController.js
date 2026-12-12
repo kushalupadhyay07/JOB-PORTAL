@@ -1,5 +1,5 @@
 const RecruiterProfile = require("../models/RecruiterProfile");
-
+const uploadToCloudinary = require("../utils/cloudinaryUpload");
 
 // GET MY RECRUITER PROFILE
 const getMyRecruiterProfile = async (req, res) => {
@@ -86,7 +86,7 @@ const updateRecruiterProfile = async (req, res) => {
 
     }
 };
-
+/*
 const uploadRecruiterProfileImage = async (req, res) => {
   try {
     if (!req.file) {
@@ -127,7 +127,55 @@ const uploadRecruiterProfileImage = async (req, res) => {
     });
   }
 };
+*/
 
+
+
+const uploadRecruiterProfileImage = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Please upload a profile photo",
+      });
+    }
+
+    // 1. Check recruiter profile
+    const profile = await RecruiterProfile.findOne({
+      user: req.user.userId,
+    });
+
+    if (!profile) {
+      return res.status(404).json({
+        message: "Recruiter profile not found",
+      });
+    }
+
+    // 2. Upload image to Cloudinary
+    const result = await uploadToCloudinary(req.file, {
+      folder: "jobportal/profileimage",
+      public_id: `profile-${req.user.userId}`,
+      resource_type: "image",
+      overwrite: true,
+    });
+
+    // 3. Save Cloudinary URL in MongoDB
+    profile.profileImage = result.secure_url;
+
+    await profile.save();
+
+    // 4. Send response
+    return res.status(200).json({
+      message: "Profile photo uploaded successfully",
+      profileImage: profile.profileImage,
+    });
+  } catch (error) {
+    console.error("Recruiter profile image upload error:", error);
+
+    return res.status(500).json({
+      message: "Unable to upload profile photo",
+    });
+  }
+};
 
 
 module.exports = {

@@ -7,18 +7,16 @@ const User = require("../models/User");
 const { createNotification } = require("../services/notificationService");
 const RecruiterProfile = require("../models/RecruiterProfile");
 
+const cloudinary = require("../config/cloudinary");
+const uploadToCloudinary = require("../utils/cloudinaryUpload.js");
 
-/// SEND COMPANY JOIN / CHANGE REQUEST
+// SEND COMPANY JOIN / CHANGE REQUEST
 const createRecruiterCompanyRequest = async (req, res) => {
+  let uploadResult = null;
   let requestSaved = false;
 
   try {
-    const {
-      company,
-      workEmail,
-      designation,
-      linkedinProfile,
-    } = req.body;
+    const { company, workEmail, designation, linkedinProfile } = req.body;
 
     // 1. Identity proof is mandatory
     if (!req.file) {
@@ -99,7 +97,13 @@ const createRecruiterCompanyRequest = async (req, res) => {
     // 9. Determine request type
     const requestType = recruiterProfile.company ? "change" : "join";
 
-    // 10. Create request and save only the private filename
+    // 10. Upload identity proof to Cloudinary
+    uploadResult = await uploadToCloudinary(req.file, {
+      folder: "jobportal/identityproof",
+      resource_type: "image",
+    });
+
+    // 11. Create request and save Cloudinary details
     const request = await RecruiterCompanyRequest.create({
       recruiter: req.user.userId,
       company,
@@ -108,13 +112,18 @@ const createRecruiterCompanyRequest = async (req, res) => {
       workEmail,
       designation,
       linkedinProfile,
-      identityProof: req.file.filename,
+
+      identityProof: {
+        public_id: uploadResult.public_id,
+        url: uploadResult.secure_url,
+      },
+
       status: "pending",
     });
 
     requestSaved = true;
 
-    // 11. Notify admins safely
+    // 12. Notify admins safely
     try {
       const admins = await User.find({
         role: "admin",
@@ -137,10 +146,7 @@ const createRecruiterCompanyRequest = async (req, res) => {
 
       notificationResults.forEach((result) => {
         if (result.status === "rejected") {
-          console.error(
-            "Admin notification failed:",
-            result.reason?.message,
-          );
+          console.error("Admin notification failed:", result.reason?.message);
         }
       });
     } catch (notificationError) {
@@ -170,22 +176,21 @@ const createRecruiterCompanyRequest = async (req, res) => {
       message: "Server error",
     });
   } finally {
-    // Delete uploaded image if request was not saved
-    if (!requestSaved && req.file?.path) {
+    // 13. Delete Cloudinary image if database save failed
+    if (!requestSaved && uploadResult?.public_id) {
       try {
-        await fs.promises.unlink(req.file.path);
+        await cloudinary.uploader.destroy(uploadResult.public_id, {
+          resource_type: "image",
+        });
       } catch (cleanupError) {
-        if (cleanupError.code !== "ENOENT") {
-          console.error(
-            "Identity proof cleanup failed:",
-            cleanupError.message,
-          );
-        }
+        console.error(
+          "Cloudinary identity proof cleanup failed:",
+          cleanupError.message,
+        );
       }
     }
   }
 };
-
 
 // GET MY COMPANY REQUESTS
 const getMyCompanyRequests = async (req, res) => {

@@ -41,11 +41,18 @@ const recruiterCompanyRequestSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Cloudinary image URL (used to display/view the identity proof)
+    // Cloudinary Public ID (used to delete or replace the image from Cloudinary)
     identityProof: {
-      type: String,
-      trim: true,
+      public_id: {
+        type: String,
+        required: true,
+      },
+      url: {
+        type: String,
+        required: true,
+      },
     },
-
     status: {
       type: String,
       enum: ["pending", "approved", "rejected", "revoked"],

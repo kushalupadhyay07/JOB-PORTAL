@@ -1,5 +1,11 @@
 const multer = require("multer");
 const path = require("path");
+
+// ==========================================
+// OLD CODE: LOCAL DISK STORAGE
+// ==========================================
+
+/*
 const fs = require("fs");
 
 const uploadDir = path.join(__dirname, "../uploads/resumes");
@@ -18,6 +24,17 @@ const storage = multer.diskStorage({
     cb(null, uniqueName);
   },
 });
+*/
+
+// ==========================================
+// NEW CODE: CLOUDINARY MEMORY STORAGE
+// ==========================================
+
+const storage = multer.memoryStorage();
+
+// ==========================================
+// FILE FILTER
+// ==========================================
 
 const fileFilter = (req, file, cb) => {
   const allowedExtensions = [".pdf", ".doc", ".docx"];
@@ -39,6 +56,10 @@ const fileFilter = (req, file, cb) => {
 
   cb(new Error("Only PDF, DOC and DOCX files are allowed."));
 };
+
+// ==========================================
+// MULTER CONFIGURATION
+// ==========================================
 
 const upload = multer({
   storage,

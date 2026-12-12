@@ -1,32 +1,43 @@
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-
-const uploadDir = path.join(__dirname, "../uploads/identity-proofs");
 
 // Allowed image formats
 const allowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
 const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 
-// Storage configuration
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    fs.mkdirSync(uploadDir, { recursive: true });
-    cb(null, uploadDir);
-  },
+// ==========================================
+// OLD LOCAL STORAGE CODE (KEPT FOR REFERENCE)
+// ==========================================
 
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
+// const fs = require("fs");
+// const crypto = require("crypto");
 
-    const uniqueName = `identity-${Date.now()}-${crypto.randomUUID()}${extension}`;
+// const uploadDir = path.join(__dirname, "../uploads/identity-proofs");
 
-    cb(null, uniqueName);
-  },
-});
+// const storage = multer.diskStorage({
+//   destination: (req, file, cb) => {
+//     fs.mkdirSync(uploadDir, { recursive: true });
+//     cb(null, uploadDir);
+//   },
 
-// File validation
+//   filename: (req, file, cb) => {
+//     const extension = path.extname(file.originalname).toLowerCase();
+//     const uniqueName = `identity-${Date.now()}-${crypto.randomUUID()}${extension}`;
+//     cb(null, uniqueName);
+//   },
+// });
+
+// ==========================================
+// NEW MEMORY STORAGE
+// ==========================================
+
+const storage = multer.memoryStorage();
+
+// ==========================================
+// FILE VALIDATION
+// ==========================================
+
 const fileFilter = (req, file, cb) => {
   const extension = path.extname(file.originalname).toLowerCase();
 
@@ -40,7 +51,10 @@ const fileFilter = (req, file, cb) => {
   cb(new Error("Only JPG, JPEG, PNG and WEBP images are allowed."));
 };
 
-// Multer configuration
+// ==========================================
+// MULTER CONFIGURATION
+// ==========================================
+
 const identityProofUpload = multer({
   storage,
   fileFilter,
