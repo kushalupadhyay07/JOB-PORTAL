@@ -52,11 +52,13 @@ app.use("/api", interviewRouter);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/saved-jobs", savedrouter);
 
+const PORT = process.env.PORT || 3000;
+
 mongoose
   .connect(MONGODB_URI)
   .then(() => {
-    app.listen(3000, () => {
-      console.log("Server is running on port 3000");
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
     });
   })
   .catch((err) => {
